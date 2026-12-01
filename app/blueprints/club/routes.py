@@ -4182,6 +4182,27 @@ def event_links(event_id):
                     for g in bccs_groups
                 ],
             })
+    # SM-/FMBB-Meldelisten (nur verlinken, wenn es tatsächlich Teilnehmer gibt)
+    from app.blueprints.public.routes_events import (
+        _collect_meldeliste_rows, _MELDELISTE_KINDS,
+    )
+    _meldeliste_kinds_for_event = []
+    if event.type == "skbs_sm":
+        _meldeliste_kinds_for_event.append("sm")
+    if event.allows_fmbb:
+        _meldeliste_kinds_for_event.append("fmbb")
+    if event.type == "bccs_sm":
+        _meldeliste_kinds_for_event.append("bccs")
+    for _kind in _meldeliste_kinds_for_event:
+        _flag_attr, _title = _MELDELISTE_KINDS[_kind]
+        if _collect_meldeliste_rows(event_id, _flag_attr):
+            links.append({
+                "label": _title,
+                "desc": _("Nur für diese Quali gemeldete Teilnehmer"),
+                "url": url_for("public_events.public_meldeliste", event_id=event.id,
+                               kind=_kind, _external=True),
+                "available": event.is_published,
+            })
     if event.schedule_public:
         links.append({
             "label": _("Zeitplan"),
