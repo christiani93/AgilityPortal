@@ -3687,6 +3687,11 @@ def schedule_block_set_judge(event_id, block_id):
         run = block.event_run or link_block_to_run(block)
         if run is not None:
             run.judge_id = judge_id
+        else:
+            # Gemischter Block ohne Kategorie/Klasse (z.B. "Open Best of Day")
+            # kann keinem EventRun entsprechen (category/class_level NOT NULL)
+            # – Richter direkt am Block setzen, wie beim "final"-Block.
+            block.judge_id = judge_id
     elif block.block_type == "final":
         # Kein EventRun-Link → Richter direkt am Block.
         block.judge_id = judge_id

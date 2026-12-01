@@ -70,6 +70,38 @@ def test_add_final_block_with_judge(app):
         assert block.event_run_id is None
 
 
+def test_set_judge_on_mixed_run_block_without_category_class(app):
+    """Gemischte 'run'-Blöcke ohne Kategorie/Klasse (z.B. 'Open Best of Day',
+    alle Kategorien/Klassen zusammen in einem Lauf) können keinem EventRun
+    entsprechen (category/class_level sind dort NOT NULL). Richter-Zuweisung
+    darf hier NICHT crashen (IntegrityError beim Versuch, einen ungültigen
+    EventRun anzulegen), sondern muss wie bei 'final'-Blöcken direkt am Block
+    landen (Regression für Bug vom 01.12.2026)."""
+    with app.app_context():
+        event_id, admin_id, judge_a_id, judge_b_id = _seed_event_with_judges()
+        block = M.ScheduleBlock(
+            event_id=event_id, ring="Ring 1", block_type="run",
+            discipline="open", category_code=None, class_level=None,
+            title="Open Best of Day", sort_index=10,
+        )
+        db.session.add(block)
+        db.session.commit()
+        block_id = block.id
+
+        client = app.test_client()
+        _login(client, admin_id)
+        resp = client.post(
+            f"/club/events/{event_id}/schedule/blocks/{block_id}/judge",
+            data={"judge_id": str(judge_a_id)},
+        )
+        assert resp.status_code == 302
+
+        block = db.session.get(M.ScheduleBlock, block_id)
+        assert block.event_run_id is None  # kein EventRun angelegt
+        assert block.judge_id == judge_a_id
+        assert block.judge.full_name == "Ismael Elpida"
+
+
 def test_set_judge_on_existing_final_block(app):
     with app.app_context():
         event_id, admin_id, judge_a_id, judge_b_id = _seed_event_with_judges()
