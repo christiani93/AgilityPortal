@@ -202,12 +202,16 @@ def _parse_bccs_sm(raw_value: str | None) -> bool:
 #                        laut Reglement die FMBB-Quali auf denselben Laeufen,
 #                        vgl. Event.allows_fmbb)
 #   - fmbb_quali-Event-> Registration.is_fmbb
+_ALL_SM_FLAGS = ("bccs_sm", "skbs_sm", "is_fmbb")
 _SM_FLAGS_BY_EVENT_TYPE = {
     "bccs_sm":    ("bccs_sm",),
     "skbs_sm":    ("skbs_sm", "is_fmbb"),
     "fmbb_quali": ("is_fmbb",),
 }
 _SM_FLAG_LABELS = {"bccs_sm": "BCCS-SM", "skbs_sm": "SKBS-SM", "is_fmbb": "FMBB"}
+# FMBB laeuft nur in den Klassen 2 und 3 (FMBB WC Agility); Klasse-1-Hunde werden
+# auch bei SMQ=1 NICHT als FMBB markiert.
+_FMBB_ELIGIBLE_CLASSES = {2, 3}
 
 
 def _sm_flags_for_event(event) -> tuple:
@@ -216,12 +220,29 @@ def _sm_flags_for_event(event) -> tuple:
     return _SM_FLAGS_BY_EVENT_TYPE.get(getattr(event, "type", None), ()) if event else ()
 
 
-def _apply_sm_flags(reg, event, raw_smq) -> bool:
-    """Setzt die passenden SM-Flags einer Registration aus dem einzelnen SMQ-Wert.
-    Flags, die fuer diesen Event-Typ nicht zutreffen, bleiben unveraendert."""
+def _expected_sm_flag(attr, is_sm, applicable, class_level) -> bool:
+    """Sollwert eines SM-Flags: nur zutreffende Flags bekommen den SMQ-Wert,
+    is_fmbb zusaetzlich nur in FMBB-Klassen (2/3); alle anderen -> False."""
+    if attr not in applicable:
+        return False
+    if attr == "is_fmbb":
+        return bool(is_sm and class_level in _FMBB_ELIGIBLE_CLASSES)
+    return bool(is_sm)
+
+
+def _apply_sm_flags(reg, event, raw_smq, smq_present=True) -> bool:
+    """Setzt ALLE SM-Flags der Registration aus dem einzelnen SMQ-Wert + Event-Typ.
+    Nicht zutreffende Flags werden auf False gesetzt, damit Altwerte eines frueheren
+    Imports (z.B. bccs_sm auf einem SKBS-Event) nicht stehen bleiben. Ohne SMQ-Spalte
+    im File (smq_present=False) werden die Flags NICHT angefasst (kein versehentliches
+    Loeschen manueller Markierungen)."""
+    if not smq_present:
+        return False
     is_sm = _parse_bccs_sm(raw_smq)
-    for attr in _sm_flags_for_event(event):
-        setattr(reg, attr, is_sm)
+    applicable = set(_sm_flags_for_event(event))
+    cls = reg.verified_class_level or reg.class_level
+    for attr in _ALL_SM_FLAGS:
+        setattr(reg, attr, _expected_sm_flag(attr, is_sm, applicable, cls))
     return is_sm
 
 
@@ -760,7 +781,8 @@ def _build_diff(rows: list[dict], cols: dict, event_id: int) -> dict:
 
     existing = _existing_regs_by_license(event_id)
     event = db.session.get(Event, event_id) if event_id else None
-    sm_flags = _sm_flags_for_event(event)
+    applicable = set(_sm_flags_for_event(event))
+    smq_present = cols.get("bccs_sm") is not None
 
     new, changed, unchanged = [], [], []
     for lic, rec in file_records.items():
@@ -773,12 +795,15 @@ def _build_diff(rows: list[dict], cols: dict, event_id: int) -> dict:
             diffs.append(("Kategorie", reg.category_code or "—", rec["category"] or "—"))
         if reg.class_level != rec["class_level"]:
             diffs.append(("Klasse", reg.class_level or "—", rec["class_level"]))
-        new_sm = _parse_bccs_sm(rec.get("bccs_sm"))
-        for attr in sm_flags:
-            if bool(getattr(reg, attr)) != new_sm:
-                diffs.append((_SM_FLAG_LABELS.get(attr, attr),
-                              "ja" if getattr(reg, attr) else "nein",
-                              "ja" if new_sm else "nein"))
+        if smq_present:
+            new_sm = _parse_bccs_sm(rec.get("bccs_sm"))
+            cls = reg.verified_class_level or reg.class_level
+            for attr in _ALL_SM_FLAGS:
+                want = _expected_sm_flag(attr, new_sm, applicable, cls)
+                if bool(getattr(reg, attr)) != want:
+                    diffs.append((_SM_FLAG_LABELS[attr],
+                                  "ja" if getattr(reg, attr) else "nein",
+                                  "ja" if want else "nein"))
         entry = {
             "license_no": lic,
             "dog_name": reg.dog.name if reg.dog else rec["dog_name"],
@@ -914,7 +939,7 @@ def _next_start_number(event, category_code: str, class_level: int) -> int | Non
     return candidate
 
 
-def _create_registration_from_record(event, rec: dict):
+def _create_registration_from_record(event, rec: dict, smq_present=True):
     """Legt Hund/Person/Verknüpfung/Anmeldung aus einem Record an (gleiche
     Logik wie aoa_import_execute, auf eine neue Anmeldung reduziert)."""
     event_id = event.id
@@ -997,7 +1022,7 @@ def _create_registration_from_record(event, rec: dict):
     if rec["club_value"]:
         reg.club_name = rec["club_value"]
     # SM-Quali-Flag(s) je nach Event-Typ (auch beim Re-Import aktualisieren).
-    _apply_sm_flags(reg, event, rec.get("bccs_sm"))
+    _apply_sm_flags(reg, event, rec.get("bccs_sm"), smq_present)
     db.session.flush()
     return reg
 
@@ -1023,6 +1048,7 @@ def aoa_compare_execute():
         return redirect(url_for("aoa_import.aoa_import_home", key=_admin_key()))
 
     cols = _detect_columns(headers)
+    smq_present = cols.get("bccs_sm") is not None
     diff = _build_diff(rows, cols, event_id)
 
     create_set = set(request.form.getlist("create_license"))
@@ -1039,7 +1065,7 @@ def aoa_compare_execute():
         if not rec:
             continue
         try:
-            reg = _create_registration_from_record(event, rec)
+            reg = _create_registration_from_record(event, rec, smq_present)
             reg.start_number = _next_start_number(event, rec["category"], rec["class_level"])
             created += 1
         except Exception as exc:
@@ -1067,7 +1093,7 @@ def aoa_compare_execute():
         if reg:
             reg.category_code = entry["rec"]["category"]
             reg.class_level = entry["rec"]["class_level"]
-            _apply_sm_flags(reg, event, entry["rec"].get("bccs_sm"))
+            _apply_sm_flags(reg, event, entry["rec"].get("bccs_sm"), smq_present)
             changed += 1
 
     db.session.commit()
@@ -1125,7 +1151,7 @@ def aoa_import_execute():
     col_shsb = cols["shsb"]
     col_leistungsbuch = cols["leistungsbuch"]
     col_bccs_sm = cols["bccs_sm"]
-    sm_attrs = _sm_flags_for_event(event)   # welche SM-Flags setzt die SMQ-Spalte?
+    smq_present = col_bccs_sm is not None   # SMQ-Spalte im File vorhanden?
 
     created = 0
     skipped = 0
@@ -1163,7 +1189,6 @@ def aoa_import_execute():
         fapac = (row.get(col_fapac) or "").strip() if col_fapac else ""
         shsb = (row.get(col_shsb) or "").strip() if col_shsb else ""
         leistungsbuch = (row.get(col_leistungsbuch) or "").strip() if col_leistungsbuch else ""
-        bccs_sm = _parse_bccs_sm(row.get(col_bccs_sm)) if col_bccs_sm else False
 
         try:
             # 1. Hund finden oder anlegen
@@ -1276,8 +1301,7 @@ def aoa_import_execute():
                 existing_reg.handler_id = person.id if person else existing_reg.handler_id
                 if club_value:
                     existing_reg.club_name = club_value
-                for _a in sm_attrs:
-                    setattr(existing_reg, _a, bccs_sm)
+                _apply_sm_flags(existing_reg, event, row.get(col_bccs_sm), smq_present)
                 created += 1
                 continue
 
@@ -1292,8 +1316,7 @@ def aoa_import_execute():
                 tka_event_check_status=TkaEventCheckStatus.PENDING,
                 club_name=club_value or None,
             )
-            for _a in sm_attrs:
-                setattr(reg, _a, bccs_sm)
+            _apply_sm_flags(reg, event, row.get(col_bccs_sm), smq_present)
             db.session.add(reg)
             created += 1
 

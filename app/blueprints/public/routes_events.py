@@ -407,6 +407,50 @@ def _group_startlist_rows(rows, only_cat=None, only_cls=None, merge_classes=Fals
     return result
 
 
+# Verlinkbare SM-/FMBB-Meldelisten: Art -> (Registration-Flag, Titel)
+_MELDELISTE_KINDS = {
+    "sm":   ("skbs_sm", "SKBS-SM Meldeliste"),
+    "fmbb": ("is_fmbb", "FMBB-Quali Meldeliste"),
+    "bccs": ("bccs_sm", "BCCS-SM Meldeliste"),
+}
+
+
+def _collect_meldeliste_rows(event_id, flag_attr):
+    """Aktive (nicht abgemeldete) Anmeldungen eines Events, gefiltert auf ein
+    SM-Flag (skbs_sm / is_fmbb / bccs_sm). Nutzt die StartNummer, falls vergeben."""
+    regs = (
+        Registration.query.filter_by(event_id=event_id)
+        .filter(Registration.status != RegistrationStatus.CANCELLED)
+        .filter(getattr(Registration, flag_attr).is_(True))
+        .all()
+    )
+    rows = [_row_from_registration(r, r.start_number) for r in regs]
+    rows.sort(key=lambda r: (
+        _CATEGORY_ORDER.get(r["category_code"], 99),
+        r["class_level"] or 0,
+        r["dog_name"].lower(),
+    ))
+    return rows
+
+
+@public_events_bp.get("/events/<int:event_id>/meldeliste/<kind>")
+def public_meldeliste(event_id, kind):
+    """Öffentliche Meldeliste der SM-/FMBB-gemeldeten Hunde eines Events (zum
+    Verlinken). ``kind`` = sm | fmbb | bccs."""
+    event = Event.query.get_or_404(event_id)
+    if not event.is_published and not _has_admin_key():
+        abort(404)
+    if kind not in _MELDELISTE_KINDS:
+        abort(404)
+    flag_attr, title = _MELDELISTE_KINDS[kind]
+    rows = _collect_meldeliste_rows(event_id, flag_attr)
+    groups = _group_startlist_rows(rows)
+    return render_template(
+        "public/meldeliste.html", event=event, title=title, kind=kind,
+        groups=groups, total=len(rows),
+    )
+
+
 def _event_logo_urls(event):
     """(event_logo_url, club_logo_url) für die öffentliche Logo-Serve-Route."""
     event_logo_url = (
