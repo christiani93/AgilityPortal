@@ -194,6 +194,37 @@ def _parse_bccs_sm(raw_value: str | None) -> bool:
     return value.isdigit() and bool(int(value))
 
 
+# Die SportyDog-/AOA-Datei hat nur EINE SM-Quali-Spalte ("SMQ"). Je nach Event-Typ
+# steht sie fuer eine andere Qualifikation. Darum wird der eine Wert auf die
+# passenden Registration-Flags gemappt:
+#   - bccs_sm-Event   -> Registration.bccs_sm
+#   - skbs_sm-Event   -> Registration.skbs_sm UND is_fmbb (ein SKBS-SM-Tag enthaelt
+#                        laut Reglement die FMBB-Quali auf denselben Laeufen,
+#                        vgl. Event.allows_fmbb)
+#   - fmbb_quali-Event-> Registration.is_fmbb
+_SM_FLAGS_BY_EVENT_TYPE = {
+    "bccs_sm":    ("bccs_sm",),
+    "skbs_sm":    ("skbs_sm", "is_fmbb"),
+    "fmbb_quali": ("is_fmbb",),
+}
+_SM_FLAG_LABELS = {"bccs_sm": "BCCS-SM", "skbs_sm": "SKBS-SM", "is_fmbb": "FMBB"}
+
+
+def _sm_flags_for_event(event) -> tuple:
+    """Registration-SM-Flags, die die SMQ-Spalte fuer diesen Event-Typ setzt
+    (leer = kein SM-Event, SMQ wird dann ignoriert)."""
+    return _SM_FLAGS_BY_EVENT_TYPE.get(getattr(event, "type", None), ()) if event else ()
+
+
+def _apply_sm_flags(reg, event, raw_smq) -> bool:
+    """Setzt die passenden SM-Flags einer Registration aus dem einzelnen SMQ-Wert.
+    Flags, die fuer diesen Event-Typ nicht zutreffen, bleiben unveraendert."""
+    is_sm = _parse_bccs_sm(raw_smq)
+    for attr in _sm_flags_for_event(event):
+        setattr(reg, attr, is_sm)
+    return is_sm
+
+
 def _parse_csv(file_content: str) -> tuple[list[dict], list[str]]:
     """
     Parst das SportyDog/AOA CSV.
@@ -728,6 +759,8 @@ def _build_diff(rows: list[dict], cols: dict, event_id: int) -> dict:
             file_records[rec["license_no"]] = rec  # letzte Zeile gewinnt bei Dubletten
 
     existing = _existing_regs_by_license(event_id)
+    event = db.session.get(Event, event_id) if event_id else None
+    sm_flags = _sm_flags_for_event(event)
 
     new, changed, unchanged = [], [], []
     for lic, rec in file_records.items():
@@ -740,9 +773,12 @@ def _build_diff(rows: list[dict], cols: dict, event_id: int) -> dict:
             diffs.append(("Kategorie", reg.category_code or "—", rec["category"] or "—"))
         if reg.class_level != rec["class_level"]:
             diffs.append(("Klasse", reg.class_level or "—", rec["class_level"]))
-        new_bccs_sm = _parse_bccs_sm(rec.get("bccs_sm"))
-        if bool(reg.bccs_sm) != new_bccs_sm:
-            diffs.append(("BCCS-SM", "ja" if reg.bccs_sm else "nein", "ja" if new_bccs_sm else "nein"))
+        new_sm = _parse_bccs_sm(rec.get("bccs_sm"))
+        for attr in sm_flags:
+            if bool(getattr(reg, attr)) != new_sm:
+                diffs.append((_SM_FLAG_LABELS.get(attr, attr),
+                              "ja" if getattr(reg, attr) else "nein",
+                              "ja" if new_sm else "nein"))
         entry = {
             "license_no": lic,
             "dog_name": reg.dog.name if reg.dog else rec["dog_name"],
@@ -878,9 +914,10 @@ def _next_start_number(event, category_code: str, class_level: int) -> int | Non
     return candidate
 
 
-def _create_registration_from_record(event_id: int, rec: dict):
+def _create_registration_from_record(event, rec: dict):
     """Legt Hund/Person/Verknüpfung/Anmeldung aus einem Record an (gleiche
     Logik wie aoa_import_execute, auf eine neue Anmeldung reduziert)."""
+    event_id = event.id
     dog = Dog.query.filter_by(license_no=rec["license_no"]).first()
     if not dog:
         dog = Dog(
@@ -959,8 +996,8 @@ def _create_registration_from_record(event_id: int, rec: dict):
     reg.tka_event_check_status = TkaEventCheckStatus.PENDING
     if rec["club_value"]:
         reg.club_name = rec["club_value"]
-    # BCCS-SM Flagge: 1 = ja, 0/leer = nein (auch beim Re-Import aktualisieren)
-    reg.bccs_sm = _parse_bccs_sm(rec.get("bccs_sm"))
+    # SM-Quali-Flag(s) je nach Event-Typ (auch beim Re-Import aktualisieren).
+    _apply_sm_flags(reg, event, rec.get("bccs_sm"))
     db.session.flush()
     return reg
 
@@ -1002,7 +1039,7 @@ def aoa_compare_execute():
         if not rec:
             continue
         try:
-            reg = _create_registration_from_record(event_id, rec)
+            reg = _create_registration_from_record(event, rec)
             reg.start_number = _next_start_number(event, rec["category"], rec["class_level"])
             created += 1
         except Exception as exc:
@@ -1030,7 +1067,7 @@ def aoa_compare_execute():
         if reg:
             reg.category_code = entry["rec"]["category"]
             reg.class_level = entry["rec"]["class_level"]
-            reg.bccs_sm = _parse_bccs_sm(entry["rec"].get("bccs_sm"))
+            _apply_sm_flags(reg, event, entry["rec"].get("bccs_sm"))
             changed += 1
 
     db.session.commit()
@@ -1088,6 +1125,7 @@ def aoa_import_execute():
     col_shsb = cols["shsb"]
     col_leistungsbuch = cols["leistungsbuch"]
     col_bccs_sm = cols["bccs_sm"]
+    sm_attrs = _sm_flags_for_event(event)   # welche SM-Flags setzt die SMQ-Spalte?
 
     created = 0
     skipped = 0
@@ -1238,7 +1276,8 @@ def aoa_import_execute():
                 existing_reg.handler_id = person.id if person else existing_reg.handler_id
                 if club_value:
                     existing_reg.club_name = club_value
-                existing_reg.bccs_sm = bccs_sm
+                for _a in sm_attrs:
+                    setattr(existing_reg, _a, bccs_sm)
                 created += 1
                 continue
 
@@ -1252,8 +1291,9 @@ def aoa_import_execute():
                 status=RegistrationStatus.CONFIRMED,
                 tka_event_check_status=TkaEventCheckStatus.PENDING,
                 club_name=club_value or None,
-                bccs_sm=bccs_sm,
             )
+            for _a in sm_attrs:
+                setattr(reg, _a, bccs_sm)
             db.session.add(reg)
             created += 1
 
