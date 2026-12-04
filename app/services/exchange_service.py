@@ -381,6 +381,13 @@ def import_result_export_zip(zip_bytes: bytes):
         if "finalists.json" in zip_file.namelist() and event:
             _import_finalists(zip_file, event)
 
+        # Schema-Zusatz: FMBB-WM-Quali Tagesrangliste. Wird als Datei neben dem ZIP
+        # abgelegt (base_dir) und von der Live-Seite dieses Imports gelesen — so
+        # braucht es keine Schema-Migration (shared MySQL / Alembic-Kollisionen).
+        if "fmbb.json" in zip_file.namelist():
+            with open(os.path.join(base_dir, "fmbb.json"), "wb") as handle:
+                handle.write(zip_file.read("fmbb.json"))
+
         # KO-Cup-Final-Sieger (Halloween-Cup) persistent in CupFinal/-Result ablegen
         if "cup_finals.json" in zip_file.namelist():
             _import_cup_finals(zip_file)

@@ -3945,6 +3945,60 @@ def event_live_json(event_id):
                     ],
                 })
 
+    # ── SKBS-SM Rangliste (gefiltert nach Finalisten, analog BCCS-SM) ───────────
+    skbs_result_classes = []
+    if event.type == "skbs_sm" and latest_import:
+        from app.models import EventFinalist
+        skbs_finalists = db.session.execute(
+            db.select(EventFinalist).filter_by(event_id=event_id)
+        ).scalars().all()
+        if skbs_finalists:
+            skbs_pairs = {
+                (f.handler_name or "", f.dog_name or "")
+                for f in skbs_finalists
+            }
+            skbs_rows = [
+                r for r in rows
+                if (r.handler_name or "", r.dog_name or "") in skbs_pairs
+            ]
+            skbs_rows.sort(key=_result_class_order_key)
+            def _skbs_ck(r):
+                return (r.ring or "", r.discipline or "", r.category_code or "", r.class_level or 0)
+            for key, grp in groupby(skbs_rows, key=_skbs_ck):
+                ring, disc, cat, cls = key
+                skbs_result_classes.append({
+                    "ring": ring, "discipline": disc,
+                    "category_code": cat, "class_level": cls,
+                    "results": [
+                        {
+                            "rank":         r.rank,
+                            "dog_name":     r.dog_name or "",
+                            "handler_name": r.handler_name or "",
+                            "start_no":     r.start_no,
+                            "time_s":       r.time_s,
+                            "faults":       r.faults,
+                            "refusals":     r.refusals,
+                            "status":       r.status or "",
+                            "eliminated":   r.eliminated,
+                        }
+                        for r in sorted(grp, key=_result_sort_key)
+                    ],
+                })
+
+    # ── FMBB-WM-Quali Tagesrangliste (aus dem Import-Paket, fmbb.json) ──────────
+    # Eigene Wertung (Zeitfaktor × schnellster BSH), die die Software mitschickt —
+    # nicht aus den rohen Laufresultaten ableitbar. Datei liegt neben dem ZIP.
+    fmbb_runs = []
+    if event.allows_fmbb and latest_import and latest_import.zip_path:
+        import os as _os
+        _fmbb_path = _os.path.join(_os.path.dirname(latest_import.zip_path), "fmbb.json")
+        if _os.path.exists(_fmbb_path):
+            try:
+                with open(_fmbb_path, "r", encoding="utf-8") as _fh:
+                    fmbb_runs = (_j.load(_fh) or {}).get("runs") or []
+            except Exception:
+                fmbb_runs = []
+
     # ── Zeitplan ──────────────────────────────────────────────────────────────
     from .schedule_utils import (compute_detailed_segments, parse_ring_start_times,
                                   ring_names as _ring_names_live, auto_title as _auto_title_live)
@@ -4038,6 +4092,8 @@ def event_live_json(event_id):
         "rings":          list(ring_state.values()),
         "result_classes": result_classes,
         "bccs_result_classes": bccs_result_classes if event.type == "bccs_sm" else [],
+        "skbs_result_classes": skbs_result_classes if event.type == "skbs_sm" else [],
+        "fmbb_runs": fmbb_runs,
         "result_updated": result_updated,
         "final":          latest_import.final if latest_import else False,
         "schedule":       schedule_json,
