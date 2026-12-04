@@ -75,13 +75,22 @@ def result_pdf_upload():
     if not event:
         return jsonify({"error": "event not found", "external_id": event_external_id}), 404
 
-    # Bestehendes PDF für denselben Lauf ersetzen
+    # Bestehendes PDF für denselben Lauf ersetzen.
+    # WICHTIG: run_name gehört in den Schlüssel. Sonst kollidiert bei SM-Events ein
+    # FINAL-Lauf mit dem gleichnamigen Quali-Lauf, weil der Finallauf dieselbe
+    # (ring, discipline, category_code, class_level) trägt (BCCS-Nachwuchs-Final =
+    # "… Final", klasse=1 → identisch zur Klasse-1-Quali; SKBS-SM-Final analog). Ohne
+    # run_name überschrieben sich Quali- und Final-Rangliste gegenseitig. is_final
+    # allein reicht NICHT als Trenner (ein Quali-Lauf kann als „offizielle Liste"
+    # ebenfalls mit is_final=true hochgeladen werden). run_name ist die Lauf-Identität:
+    # derselbe Lauf (prov. → offiziell) ersetzt weiterhin, Quali vs. Final koexistieren.
     existing = ResultPDF.query.filter_by(
         event_id=event.id,
         ring=ring,
         discipline=discipline,
         category_code=category_code,
         class_level=class_level,
+        run_name=run_name,
     ).first()
 
     if existing:
