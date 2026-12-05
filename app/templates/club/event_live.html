@@ -223,7 +223,25 @@ function renderSchedule(schedule) {
     'rank_announcement':{ bg: '#d4edda', label: I18N.rankAnnouncement, icon: '🏆' },
   };
 
+  // Leichte Hintergrundfarbe pro Klasse (wie Zeitplan-Seite): CSS-Klassen
+  // sched-c1/c2/c3 bzw. sched-mixed / sched-final (definiert in base.html).
+  const schedColorClass = (it) => {
+    if (!it) return '';
+    if (it.block_type === 'final' || it.segment === 'final') return 'sched-final';
+    if (it.segment !== 'run') return '';
+    const c = parseInt(it.class_level, 10);
+    if (c === 1 || c === 2 || c === 3) return 'sched-c' + c;
+    return 'sched-mixed';
+  };
+
   let html = `<h5 class="mb-2">📅 ${I18N.schedule}</h5>
+    <div class="sched-legend small text-muted mb-2 d-flex flex-wrap gap-3">
+      <span><span class="sched-swatch sched-c1"></span>Klasse 1</span>
+      <span><span class="sched-swatch sched-c2"></span>Klasse 2</span>
+      <span><span class="sched-swatch sched-c3"></span>Klasse 3</span>
+      <span><span class="sched-swatch sched-mixed"></span>Gemischt</span>
+      <span><span class="sched-swatch sched-final"></span>Finale</span>
+    </div>
     <div class="row g-3">`;
 
   for (const [ring, items] of Object.entries(schedule)) {
@@ -238,6 +256,8 @@ function renderSchedule(schedule) {
 
     for (const it of items) {
       const st = segmentStyle[it.segment] || { bg: '#fff', icon: '•' };
+      const sc = schedColorClass(it);
+      const trOpen = sc ? `<tr class="${sc}">` : `${trOpen}`;
       const timeStr = it.start_time === it.end_time
         ? it.start_time
         : `${it.start_time}–${it.end_time}`;
@@ -246,7 +266,7 @@ function renderSchedule(schedule) {
       if (it.segment === 'run') {
         const disc = it.discipline
           ? it.discipline.charAt(0).toUpperCase() + it.discipline.slice(1) : '';
-        html += `<tr style="background:${st.bg}">
+        html += `${trOpen}
           ${timeCell}
           <td>
             <span class="fw-semibold">${st.icon} ${it.label}</span>
@@ -254,12 +274,12 @@ function renderSchedule(schedule) {
           </td>
         </tr>`;
       } else if (it.segment === 'rank_announcement') {
-        html += `<tr style="background:${st.bg}">
+        html += `${trOpen}
           ${timeCell}
           <td class="text-success fw-semibold">${st.icon} ${it.label}</td>
         </tr>`;
       } else {
-        html += `<tr style="background:${st.bg}">
+        html += `${trOpen}
           ${timeCell}
           <td class="text-muted small">${st.icon} ${it.label}</td>
         </tr>`;
