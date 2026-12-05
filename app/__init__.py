@@ -153,6 +153,28 @@ def create_app():
         c = (code or "").lower()
         return EventRun.RUN_TYPE_LABELS.get(c, (code or "").capitalize())
 
+    @app.template_filter("sched_color_class")
+    def sched_color_class_filter(block):
+        """CSS-Klasse zur optischen Unterscheidung der Zeitplan-Blöcke nach KLASSE.
+        Pro Klasse (1/2/3) eine eigene Farbe; Finals und gemischte/klassenlose Läufe
+        je eine eigene Farbe. Für Nicht-Lauf-Blöcke (z.B. Rangverkündigung) leer
+        (dort gilt die bestehende Zeilenfarbe). Akzeptiert ORM-Block oder dict."""
+        def _g(obj, name):
+            if isinstance(obj, dict):
+                return obj.get(name)
+            return getattr(obj, name, None)
+        if _g(block, "block_type") == "final":
+            return "sched-final"
+        if _g(block, "block_type") not in (None, "run"):
+            return ""  # rank_announcement etc. → bestehende Darstellung
+        try:
+            cls = int(_g(block, "class_level"))
+        except (TypeError, ValueError):
+            cls = None
+        if cls in (1, 2, 3):
+            return f"sched-c{cls}"
+        return "sched-mixed"   # Lauf ohne einzelne Klasse (gemischt)
+
     @app.template_filter("localtime")
     def localtime_filter(dt, fmt="%d.%m. %H:%M"):
         """Konvertiert ein UTC-datetime in Schweizer Lokalzeit (Europe/Zurich)."""

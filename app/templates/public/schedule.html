@@ -20,6 +20,14 @@
       {% endif %}
     </div>
 
+    <div class="sched-legend small text-muted px-3 py-2 border-bottom d-flex flex-wrap gap-3">
+      <span><span class="sched-swatch sched-c1"></span>{{ _('Klasse 1') }}</span>
+      <span><span class="sched-swatch sched-c2"></span>{{ _('Klasse 2') }}</span>
+      <span><span class="sched-swatch sched-c3"></span>{{ _('Klasse 3') }}</span>
+      <span><span class="sched-swatch sched-mixed"></span>{{ _('Gemischt') }}</span>
+      <span><span class="sched-swatch sched-final"></span>{{ _('Finale') }}</span>
+    </div>
+
     {% if has_start_numbers %}
     {# ── MIT ZEITEN (5-Min-Raster, sobald Startnummern vergeben) ─────────── #}
     <div class="table-responsive">
@@ -44,7 +52,8 @@
             {% elif item.segment == 'briefing' %}table-warning
             {% elif item.segment == 'prep_pause' %}table-secondary text-muted
             {% elif item.segment == 'rank_announcement' %}table-info fw-semibold
-            {% elif item.segment == 'final' %}table-danger fw-semibold
+            {% elif item.segment == 'final' %}sched-final fw-semibold
+            {% elif item.segment == 'run' %}{{ item.block | sched_color_class }}
             {% endif %}">
             {% if loop.first %}
             <td rowspan="{{ ring_segs | length }}" class="fw-semibold align-middle">
@@ -113,7 +122,7 @@
           </div>
           <ol class="list-group list-group-numbered list-group-flush" style="font-size:.88rem;">
             {% for block in ring_blocks %}
-            <li class="list-group-item d-flex align-items-start gap-2 px-0 py-1 border-0">
+            <li class="list-group-item d-flex align-items-start gap-2 px-2 py-1 border-0 {{ block | sched_color_class }}">
               <div>
                 {% if block.block_type == 'final' %}
                 <span class="badge bg-danger me-1" style="font-size:.6rem;">{{ _('Finale') }}</span>

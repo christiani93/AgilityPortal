@@ -38,6 +38,26 @@
       padding: .75rem 1rem .25rem;
     }
     .main-content { padding: 2rem; }
+    /* Zeitplan: leichte Hintergrundfarbe pro Klasse, damit sich Läufe optisch
+       unterscheiden (Disziplin-Badge bleibt). Gemischte Läufe und Finals je eigene
+       Farbe. In Bootstrap-Tabellen über --bs-table-bg, sonst über background-color. */
+    .sched-c1, .sched-c2, .sched-c3, .sched-mixed, .sched-final {
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .sched-c1    { --bs-table-bg: rgba(78,121,167,.11);  background-color: rgba(78,121,167,.11); }
+    .sched-c2    { --bs-table-bg: rgba(242,142,43,.12);  background-color: rgba(242,142,43,.12); }
+    .sched-c3    { --bs-table-bg: rgba(89,161,79,.13);   background-color: rgba(89,161,79,.13); }
+    .sched-mixed { --bs-table-bg: rgba(176,122,161,.13); background-color: rgba(176,122,161,.13); }
+    .sched-final { --bs-table-bg: rgba(225,87,89,.12);   background-color: rgba(225,87,89,.12); }
+    .sched-legend .sched-swatch {
+      display: inline-block; width: .85rem; height: .85rem; border-radius: 2px;
+      vertical-align: -1px; margin-right: .25rem; border: 1px solid rgba(0,0,0,.1);
+    }
+    .sched-legend .sched-c1 { background: #4e79a7; }
+    .sched-legend .sched-c2 { background: #f28e2b; }
+    .sched-legend .sched-c3 { background: #59a14f; }
+    .sched-legend .sched-mixed { background: #b07aa1; }
+    .sched-legend .sched-final { background: #e15759; }
   </style>
 </head>
 <body>

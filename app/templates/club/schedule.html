@@ -176,6 +176,13 @@
 <p class="text-muted small mb-2">
   {{ _('Tipp: Beim ersten Lauf jeder Gruppe kannst du mit den Schaltern Umbau / Briefing festlegen, ob diese für die Gruppe eingerechnet werden (grün = eingerechnet). So lässt sich z. B. vor dem Open der Klasse 1 der Umbau und das Briefing weglassen.') }}
 </p>
+<div class="sched-legend small text-muted mb-2 d-flex flex-wrap gap-3">
+  <span><span class="sched-swatch sched-c1"></span>{{ _('Klasse 1') }}</span>
+  <span><span class="sched-swatch sched-c2"></span>{{ _('Klasse 2') }}</span>
+  <span><span class="sched-swatch sched-c3"></span>{{ _('Klasse 3') }}</span>
+  <span><span class="sched-swatch sched-mixed"></span>{{ _('Gemischt') }}</span>
+  <span><span class="sched-swatch sched-final"></span>{{ _('Finale') }}</span>
+</div>
 {% for ring in rings %}
 {% set ring_blocks = blocks_by_ring.get(ring, []) | sort(attribute='sort_index') %}
 <div class="card mb-3">
@@ -203,8 +210,7 @@
       <tbody id="sortable-{{ loop.index }}" data-ring="{{ ring }}">
         {% for block in ring_blocks %}
         <tr data-block-id="{{ block.id }}"
-            {% if block.block_type == 'rank_announcement' %}class="table-info"
-            {% elif block.block_type == 'final' %}class="table-danger"{% endif %}>
+            class="{% if block.block_type == 'rank_announcement' %}table-info{% else %}{{ block | sched_color_class }}{% endif %}">
           <td class="text-center">
             <span class="drag-handle text-muted" style="cursor:grab;">⠿</span>
           </td>
@@ -624,7 +630,7 @@
           {% for item in ring_timeline %}
           {% set is_rank = item.block.block_type == 'rank_announcement' %}
           {% set is_final = item.block.block_type == 'final' %}
-          <tr {% if loop.first %}class="table-active fw-semibold"{% elif is_rank %}class="table-info"{% elif is_final %}class="table-danger fw-semibold"{% endif %}>
+          <tr class="{% if loop.first %}fw-semibold {% endif %}{% if is_rank %}table-info{% elif is_final %}sched-final{% else %}{{ item.block | sched_color_class }}{% endif %}">
             {% if loop.first %}<td rowspan="{{ ring_timeline | length }}">{{ ring }}{% if ring in grossring_rings %}<br><span class="badge bg-dark mt-1">🏟️ {{ _('Grossring') }}</span>{% endif %}</td>{% endif %}
             <td class="fw-semibold">{{ item.start_time }}</td>
             <td class="text-muted">{% if not is_rank %}{{ item.end_time }}{% else %}—{% endif %}</td>
