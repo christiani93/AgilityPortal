@@ -257,7 +257,7 @@ function renderSchedule(schedule) {
     for (const it of items) {
       const st = segmentStyle[it.segment] || { bg: '#fff', icon: '•' };
       const sc = schedColorClass(it);
-      const trOpen = sc ? `<tr class="${sc}">` : `${trOpen}`;
+      const trOpen = sc ? `<tr class="${sc}">` : `<tr style="background:${st.bg}">`;
       const timeStr = it.start_time === it.end_time
         ? it.start_time
         : `${it.start_time}–${it.end_time}`;
