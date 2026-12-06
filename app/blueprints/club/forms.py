@@ -145,6 +145,9 @@ class ProfileForm(FlaskForm):
     fr_license_no = StringField(_("N° licence (franz. Läuferlizenz)"), validators=[Optional(), Length(max=50)])
     fr_club = StringField(_("Club (franz. Verein)"), validators=[Optional(), Length(max=120)])
     fr_regionale = StringField(_("Régionale"), validators=[Optional(), Length(max=120)])
+    # Newsletter-Opt-in (nicht vorangekreuzt). An/Aus steuert Opt-in (mit DOI-Mail)
+    # bzw. Opt-out; siehe Route profile_edit.
+    newsletter = BooleanField(_("Newsletter abonnieren"))
     submit = SubmitField(_("Speichern"))
 
 
@@ -253,4 +256,7 @@ class EventRegistrationForm(FlaskForm):
         _("Ich akzeptiere die Wettkampfordnung (WKO)"),
         validators=[DataRequired(message=_("Bitte bestätige die Wettkampfordnung (WKO), um dich anzumelden."))],
     )
+    # Newsletter: SEPARATE, bewusst NICHT vorangekreuzte Opt-in-Checkbox
+    # (UWG/revDSG). Double-Opt-in via Bestätigungsmail (siehe Route).
+    newsletter = BooleanField(_("Newsletter abonnieren"))
     submit = SubmitField(_("Anmelden"))

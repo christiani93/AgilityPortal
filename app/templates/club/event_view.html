@@ -351,6 +351,14 @@
           <div class="text-danger small">{{ form.wko_accepted.errors[0] }}</div>
           {% endif %}
         </div>
+        {# Newsletter-Opt-in: separat, NICHT vorangekreuzt (UWG/revDSG). #}
+        <div class="mb-3">
+          <div class="form-check">
+            {{ form.newsletter(class="form-check-input") }}
+            {{ form.newsletter.label(class="form-check-label") }}
+          </div>
+          <div class="form-text">{{ _('Freiwillig. Du erhältst eine Bestätigungsmail; erst nach dem Klick darin bist du angemeldet.') }}</div>
+        </div>
         {{ form.submit(class="btn btn-success") }}
       </form>
       <script>

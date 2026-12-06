@@ -1324,6 +1324,7 @@ def profile_edit():
         form.postal_code.data = current_user.person.postal_code
         form.city.data = current_user.person.city
         form.nationality.data = current_user.person.nationality or ""
+        form.newsletter.data = current_user.person.newsletter_consent
     if form.validate_on_submit():
         current_user.first_name = form.first_name.data.strip()
         current_user.last_name = form.last_name.data.strip()
@@ -1338,7 +1339,28 @@ def profile_edit():
         current_user.person.postal_code = form.postal_code.data.strip() if form.postal_code.data else None
         current_user.person.city = form.city.data.strip() if form.city.data else None
         current_user.person.nationality = form.nationality.data or None
+        # Newsletter: Checkbox an → Opt-in (+DOI-Mail), Checkbox aus → Opt-out.
+        # Bereits vollständig Abonnierte lösen keine neue DOI-Mail aus (opt_in gibt
+        # dann False zurück).
+        _nl_send = False
+        if form.newsletter.data and not current_user.person.newsletter_consent:
+            from app.services.newsletter import opt_in
+            _nl_send = opt_in(current_user.person)
+        elif not form.newsletter.data and current_user.person.newsletter_consent:
+            from app.services.newsletter import opt_out
+            opt_out(current_user.person)
         db.session.commit()
+        if _nl_send:
+            from app.services.newsletter import make_doi_token
+            from app.services.email_service import send_newsletter_doi
+            try:
+                send_newsletter_doi(
+                    current_user.person,
+                    url_for("newsletter.confirm",
+                            token=make_doi_token(current_user.person.id), _external=True),
+                )
+            except Exception as _nl_exc:
+                current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
         flash(_("Angaben gespeichert."), "success")
         return redirect(url_for("club.profile_edit"))
     return render_template("club/profile_edit.html", form=form)
@@ -2030,6 +2052,22 @@ def event_view(event_id):
                 send_registration_confirmation(reg)
             except Exception as _mail_exc:
                 current_app.logger.warning("Bestätigungsmail fehlgeschlagen: %s", _mail_exc)
+            # Newsletter-Opt-in (separate, nicht vorangekreuzte Checkbox): Einwilligung
+            # am Konto-Person-Datensatz setzen + Double-Opt-in-Mail senden. Uncheck
+            # widerruft NICHT (das macht der Brevo-Webhook / Profil-Opt-out).
+            if form.newsletter.data and current_user.person:
+                from app.services.newsletter import opt_in, make_doi_token
+                if opt_in(current_user.person):
+                    db.session.commit()
+                    try:
+                        from app.services.email_service import send_newsletter_doi
+                        token = make_doi_token(current_user.person.id)
+                        send_newsletter_doi(
+                            current_user.person,
+                            url_for("newsletter.confirm", token=token, _external=True),
+                        )
+                    except Exception as _nl_exc:
+                        current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
             flash(_("Anmeldung erfolgreich."), "success")
             return redirect(url_for("club.event_view", event_id=event_id))
     sorted_runs = sorted(

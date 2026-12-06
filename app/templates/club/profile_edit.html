@@ -92,6 +92,17 @@
         {% endfor %}
       </div>
 
+      <hr>
+      <div class="mb-3">
+        <div class="form-check">
+          {{ form.newsletter(class="form-check-input") }}
+          {{ form.newsletter.label(class="form-check-label") }}
+        </div>
+        <div class="form-text">
+          {{ _('Freiwillig. Beim Aktivieren senden wir eine Bestätigungsmail (Double-Opt-in); erst nach dem Klick darin bist du angemeldet. Häkchen entfernen = abmelden.') }}
+        </div>
+      </div>
+
       {{ form.submit(class="btn btn-primary") }}
     </form>
   </div>

@@ -224,6 +224,15 @@ class Person(db.Model):
     postal_code = db.Column(db.String(20))
     city = db.Column(db.String(120))
     nationality = db.Column(db.String(3))
+    # Newsletter-Double-Opt-in (Brevo-Anbindung, koordiniert mit AdminPortal).
+    # Spalten existieren bereits in der geteilten DB (vom AdminPortal per ALTER
+    # angelegt) → hier nur gemappt. consent = Opt-in gesetzt; consent_at = Nachweis-
+    # Zeitpunkt; doi_confirmed = per Bestätigungslink verifiziert. Der AdminPortal-
+    # Sync überträgt nur, wenn consent=1 UND doi_confirmed=1; Abmeldung setzt der
+    # Brevo-Webhook (AdminPortal) auf consent=0 zurück.
+    newsletter_consent = db.Column(db.Boolean, default=False, nullable=False)
+    newsletter_consent_at = db.Column(db.DateTime, nullable=True)
+    newsletter_doi_confirmed = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     owners = db.relationship("DogOwner", back_populates="person")

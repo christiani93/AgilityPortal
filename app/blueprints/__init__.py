@@ -15,6 +15,7 @@ from .public.routes_events import public_events_bp
 from .public.routes_cups import public_cups_bp
 from .auth import auth_bp
 from .club import club_bp
+from .newsletter import newsletter_bp
 
 
 def register_blueprints(app):
@@ -35,3 +36,4 @@ def register_blueprints(app):
     app.register_blueprint(results_api_bp)
     app.register_blueprint(public_events_bp)
     app.register_blueprint(public_cups_bp)
+    app.register_blueprint(newsletter_bp)

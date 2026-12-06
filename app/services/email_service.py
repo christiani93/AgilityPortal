@@ -76,6 +76,35 @@ def send_registration_confirmation(registration) -> None:
         log.warning("send_registration_confirmation fehlgeschlagen: %s", exc)
 
 
+# ── Newsletter Double-Opt-in ─────────────────────────────────────────────────
+
+def send_newsletter_doi(person, confirm_url: str) -> None:
+    """Sendet die Double-Opt-in-Bestätigungsmail für den Newsletter an die
+    Person. confirm_url = vollständiger (externer) Bestätigungslink mit Token.
+    Fehler werden geloggt, nie an den Aufrufer weitergereicht."""
+    try:
+        if not current_app.config.get("MAIL_SERVER"):
+            log.warning("send_newsletter_doi: MAIL_SERVER nicht konfiguriert.")
+            return
+        if not person or not person.email:
+            log.info("send_newsletter_doi: keine E-Mail für Person %s", getattr(person, "id", "?"))
+            return
+
+        name = f"{person.first_name} {person.last_name}".strip() or person.email
+        html_body = render_template(
+            "email/newsletter_doi.html", name=name, confirm_url=confirm_url,
+        )
+        msg = Message(
+            subject="Newsletter abonnieren – bitte bestätigen",
+            recipients=[person.email],
+            html=html_body,
+        )
+        mail.send(msg)
+        log.info("Newsletter-DOI-Mail gesendet an %s (Person %s)", person.email, person.id)
+    except Exception as exc:
+        log.warning("send_newsletter_doi fehlgeschlagen: %s", exc)
+
+
 # ── Sammelmail ───────────────────────────────────────────────────────────────
 
 class BulkEmailJob:

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"></head>
+<body style="font-family:system-ui,Arial,sans-serif;color:#222;line-height:1.5;">
+  <p>Hallo {{ name }}</p>
+  <p>Du hast den Newsletter von z-b.tech / AgilityPortal abonniert. Bitte
+     bestätige deine E-Mail-Adresse mit einem Klick, damit wir dir Neuigkeiten
+     senden dürfen:</p>
+  <p>
+    <a href="{{ confirm_url }}"
+       style="display:inline-block;background:#0d6efd;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;">
+       Newsletter-Abo bestätigen
+    </a>
+  </p>
+  <p style="font-size:13px;color:#666;">Falls der Button nicht funktioniert, kopiere diesen Link in den Browser:<br>
+     <a href="{{ confirm_url }}">{{ confirm_url }}</a></p>
+  <p style="font-size:13px;color:#666;">Wenn du dich nicht angemeldet hast, kannst du diese E-Mail ignorieren –
+     ohne Bestätigung senden wir dir nichts.</p>
+</body></html>
