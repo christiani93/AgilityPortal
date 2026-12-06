@@ -811,6 +811,13 @@ class Registration(db.Model):
     bccs_sm = db.Column(db.Boolean, default=False, nullable=False)
     skbs_sm = db.Column(db.Boolean, default=False, nullable=False)
     is_fmbb = db.Column(db.Boolean, default=False, nullable=False)
+    # WKO-Bestätigung (SW-Guide M-01): Teilnehmer akzeptiert beim Anmelden die
+    # Wettkampfordnung. accepted_at = Zeitstempel der Bestätigung.
+    # by_organizer=True → nicht vom Teilnehmer selbst bestätigt, sondern bei der
+    # manuellen Anlage durch den Veranstalter erfasst (stellvertretend).
+    wko_accepted = db.Column(db.Boolean, default=False, nullable=False)
+    wko_accepted_at = db.Column(db.DateTime, nullable=True)
+    wko_by_organizer = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     event = db.relationship("Event")

@@ -234,4 +234,11 @@ class EventRegistrationForm(FlaskForm):
                              validate_choice=False)
     class_level = SelectField(_("Klasse"), choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))], coerce=int)
     is_in_season = BooleanField(_("Hündin ist läufig"))
+    # WKO-Bestätigung (SW-Guide M-01): Pflicht-Checkbox; DataRequired lehnt eine
+    # nicht angehakte Box ab → ohne Bestätigung keine Anmeldung. Der Link auf die
+    # TKAMO-Reglemente wird im Template gesetzt.
+    wko_accepted = BooleanField(
+        _("Ich akzeptiere die Wettkampfordnung (WKO)"),
+        validators=[DataRequired(message=_("Bitte bestätige die Wettkampfordnung (WKO), um dich anzumelden."))],
+    )
     submit = SubmitField(_("Anmelden"))

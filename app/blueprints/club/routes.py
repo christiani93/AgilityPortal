@@ -2008,6 +2008,10 @@ def event_view(event_id):
                 # Läufig nur für Hündinnen (F) oder unbekanntes Geschlecht — nie
                 # für Rüden (M).
                 is_in_season=form.is_in_season.data and (dog.sex != "M"),
+                # WKO-Bestätigung (SW-Guide M-01): Checkbox ist DataRequired → an
+                # dieser Stelle (nach validate_on_submit) immer True. Zeitstempel mit.
+                wko_accepted=True,
+                wko_accepted_at=datetime.utcnow(),
                 status=RegistrationStatus.PENDING,
             )
             db.session.add(reg)
@@ -2652,6 +2656,11 @@ def registration_add(event_id):
         status=RegistrationStatus.CONFIRMED,
         club_name=club_name or None,
         is_in_season=is_in_season if event.allows_bitches_in_season else False,
+        # WKO-Bestätigung (SW-Guide M-01): bei manueller Anlage durch den Veranstalter
+        # stellvertretend erfasst (nicht vom Teilnehmer selbst bestätigt).
+        wko_accepted=True,
+        wko_accepted_at=datetime.utcnow(),
+        wko_by_organizer=True,
     )
     db.session.add(reg)
 

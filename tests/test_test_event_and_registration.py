@@ -112,7 +112,7 @@ def test_registration_rejected_for_unoffered_class(app):
         client = app.test_client()
         _login(client, sa.id)
         resp = client.post(f"/club/events/{eid}/view", data={
-            "dog_id": str(did), "class_level": "3",
+            "dog_id": str(did), "class_level": "3", "wko_accepted": "y",
         })
         assert resp.status_code == 302
         count = M.Registration.query.filter_by(event_id=eid).count()
@@ -134,12 +134,38 @@ def test_registration_allowed_for_offered_class(app):
         client = app.test_client()
         _login(client, sa.id)
         resp = client.post(f"/club/events/{eid}/view", data={
-            "dog_id": str(did), "class_level": "1",
+            "dog_id": str(did), "class_level": "1", "wko_accepted": "y",
         })
         assert resp.status_code == 302
         reg = M.Registration.query.filter_by(event_id=eid).one()
         assert reg.category_code == "Large"
         assert reg.class_level == 1
+        # SW-Guide M-01: WKO-Bestätigung wird mit Zeitstempel gespeichert.
+        assert reg.wko_accepted is True
+        assert reg.wko_accepted_at is not None
+
+
+def test_registration_requires_wko_confirmation(app):
+    """SW-Guide M-01: Ohne WKO-Bestätigung keine Anmeldung (Pflicht-Checkbox)."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        sa, person, dog = _seed_superadmin_with_dog(category="L", class_level=1)
+        ev = M.Event(name="Turnier", status="open")
+        db.session.add(ev)
+        db.session.flush()
+        db.session.add(M.EventRun(event_id=ev.id, run_type="agility",
+                                  category="L", class_level=1))
+        db.session.commit()
+        eid, did = ev.id, dog.id
+
+        client = app.test_client()
+        _login(client, sa.id)
+        # WKO-Haken fehlt → Formular ungültig → kein Redirect, keine Registration.
+        resp = client.post(f"/club/events/{eid}/view", data={
+            "dog_id": str(did), "class_level": "1",
+        })
+        assert resp.status_code == 200
+        assert M.Registration.query.filter_by(event_id=eid).count() == 0
 
 
 # ── Testkopie ──────────────────────────────────────────────────────────────

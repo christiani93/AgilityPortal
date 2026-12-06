@@ -337,6 +337,20 @@
           </div>
           {% endif %}
         </div>
+        {# WKO-Bestätigung (SW-Guide M-01): Pflicht-Checkbox mit Link auf die
+           TKAMO-Reglemente. Label hier (statt form.label), damit der Link rein kann. #}
+        <div class="mb-3">
+          <div class="form-check">
+            {{ form.wko_accepted(class="form-check-input") }}
+            <label class="form-check-label" for="{{ form.wko_accepted.id }}">
+              {{ _('Ich akzeptiere die') }}
+              <a href="https://www.tkamo.ch/de/agility/reglemente.html" target="_blank" rel="noopener">{{ _('Wettkampfordnung (WKO)') }}</a>.
+            </label>
+          </div>
+          {% if form.wko_accepted.errors %}
+          <div class="text-danger small">{{ form.wko_accepted.errors[0] }}</div>
+          {% endif %}
+        </div>
         {{ form.submit(class="btn btn-success") }}
       </form>
       <script>

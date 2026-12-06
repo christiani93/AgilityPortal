@@ -75,6 +75,7 @@ def test_registration_uses_selected_handler_and_club(app):
 
         r = client.post(f"/club/events/{event_id}/view", data={
             "dog_id": str(dog_id), "handler_id": str(kid_id), "class_level": "1",
+            "wko_accepted": "y",
         }, follow_redirects=True)
         assert r.status_code == 200
 
@@ -106,6 +107,7 @@ def test_cannot_register_foreign_handler(app):
         _login(client, user_id)
         client.post(f"/club/events/{event_id}/view", data={
             "dog_id": str(dog_id), "handler_id": str(other_id), "class_level": "1",
+            "wko_accepted": "y",
         }, follow_redirects=True)
         reg = db.session.execute(
             db.select(M.Registration).filter_by(event_id=event_id, dog_id=dog_id)
