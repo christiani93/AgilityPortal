@@ -43,6 +43,7 @@ def test_add_new_participant_creates_dog_person_registration(app):
             "handler_last_name": "Muster",
             "club_name": "AC Muster",
             "is_in_season": "on",
+            "microchip": "756000000000010",
         })
         assert resp.status_code == 302
 
@@ -72,7 +73,7 @@ def test_add_existing_dog_reuses_and_lookup_prefills(app):
         _login(client, admin_id)
 
         dog = M.Dog(name="Bella", license_no="777", license_kind=M.LicenseKind.CH,
-                    category="M", class_level=2)
+                    category="M", class_level=2, microchip="756000000000777")
         person = M.Person(first_name="Hans", last_name="Meier")
         db.session.add_all([dog, person])
         db.session.flush()
@@ -116,7 +117,7 @@ def test_add_duplicate_does_not_create_second_registration(app):
         _login(client, admin_id)
 
         payload = {"license_no": "555", "dog_name": "Fido",
-                   "category": "S", "class_level": "1"}
+                   "category": "S", "class_level": "1", "microchip": "756000000000555"}
         client.post(f"/club/events/{event_id}/registrations/add", data=payload)
         client.post(f"/club/events/{event_id}/registrations/add", data=payload)
 
@@ -150,6 +151,7 @@ def test_add_assigns_next_start_number_when_already_generated(app):
         _login(client, admin_id)
         client.post(f"/club/events/{event_id}/registrations/add", data={
             "license_no": "3002", "dog_name": "Neu", "category": "L", "class_level": "3",
+            "microchip": "756000000003002",
         })
         dog = db.session.execute(
             db.select(M.Dog).filter_by(license_no="3002")
@@ -169,6 +171,7 @@ def test_add_leaves_start_number_none_when_not_generated(app):
         _login(client, admin_id)
         client.post(f"/club/events/{event_id}/registrations/add", data={
             "license_no": "4001", "dog_name": "Ohne", "category": "S", "class_level": "1",
+            "microchip": "756000000004001",
         })
         reg = db.session.execute(
             db.select(M.Registration).join(M.Dog).filter(M.Dog.license_no == "4001")
@@ -185,7 +188,7 @@ def test_lookup_and_add_adopt_last_club(app):
         event_id, admin_id = _seed()
         home_club = M.Club(vereinsnummer="999", name="Heimverein")
         dog = M.Dog(name="Kira", license_no="8080", license_kind=M.LicenseKind.CH,
-                    category="L", class_level=3)
+                    category="L", class_level=3, microchip="756000000008080")
         prior_event = M.Event(name="Vorjahr", organiser_club_id=None)
         db.session.add_all([home_club, dog, prior_event])
         db.session.flush()
@@ -217,7 +220,7 @@ def test_add_keeps_explicit_club_over_history(app):
     with app.app_context():
         event_id, admin_id = _seed()
         dog = M.Dog(name="Rex", license_no="8081", license_kind=M.LicenseKind.CH,
-                    category="M", class_level=2)
+                    category="M", class_level=2, microchip="756000000008081")
         prior_event = M.Event(name="Vorjahr2", organiser_club_id=None)
         db.session.add_all([dog, prior_event])
         db.session.flush()

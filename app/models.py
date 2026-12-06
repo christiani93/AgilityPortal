@@ -217,6 +217,13 @@ class Person(db.Model):
     fr_license_no = db.Column(db.String(50))
     fr_club = db.Column(db.String(120))
     fr_regionale = db.Column(db.String(120))
+    # Adresse + Nationalität (SW-Guide M-03 → Tierschutz-Teilnehmerliste M-10).
+    # nationality = IOC-Code (siehe app/ioc_codes.py), nicht ISO. Alle optional,
+    # damit bestehende Profile ohne Pflicht-Nachtrag gespeichert werden können.
+    street = db.Column(db.String(160))
+    postal_code = db.Column(db.String(20))
+    city = db.Column(db.String(120))
+    nationality = db.Column(db.String(3))
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     owners = db.relationship("DogOwner", back_populates="person")

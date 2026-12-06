@@ -42,6 +42,32 @@
 
       <hr>
       <p class="text-muted small mb-2">
+        {{ _('Adresse und Nationalität – benötigt für die Tierschutz-Teilnehmerliste gemäss TKAMO.') }}
+      </p>
+      <div class="mb-3">
+        {{ form.street.label(class="form-label") }}
+        {{ form.street(class="form-control" + (" is-invalid" if form.street.errors else "")) }}
+        {% for err in form.street.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="row">
+        <div class="col-4 mb-3">
+          {{ form.postal_code.label(class="form-label") }}
+          {{ form.postal_code(class="form-control" + (" is-invalid" if form.postal_code.errors else "")) }}
+          {% for err in form.postal_code.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-8 mb-3">
+          {{ form.city.label(class="form-label") }}
+          {{ form.city(class="form-control" + (" is-invalid" if form.city.errors else "")) }}
+          {% for err in form.city.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="mb-3">
+        {{ form.nationality.label(class="form-label") }}
+        {{ form.nationality(class="form-select") }}
+      </div>
+
+      <hr>
+      <p class="text-muted small mb-2">
         {{ _('Nur für Teilnehmer mit ausländischer (französischer) Lizenz – fürs offizielle CNEAC-Ergebnisformular. Leer lassen, falls nicht zutreffend.') }}
       </p>
       <div class="mb-3">

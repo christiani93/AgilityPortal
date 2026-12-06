@@ -1320,6 +1320,10 @@ def profile_edit():
         form.fr_license_no.data = current_user.person.fr_license_no
         form.fr_club.data = current_user.person.fr_club
         form.fr_regionale.data = current_user.person.fr_regionale
+        form.street.data = current_user.person.street
+        form.postal_code.data = current_user.person.postal_code
+        form.city.data = current_user.person.city
+        form.nationality.data = current_user.person.nationality or ""
     if form.validate_on_submit():
         current_user.first_name = form.first_name.data.strip()
         current_user.last_name = form.last_name.data.strip()
@@ -1330,6 +1334,10 @@ def profile_edit():
         current_user.person.fr_license_no = form.fr_license_no.data.strip() if form.fr_license_no.data else None
         current_user.person.fr_club = form.fr_club.data.strip() if form.fr_club.data else None
         current_user.person.fr_regionale = form.fr_regionale.data.strip() if form.fr_regionale.data else None
+        current_user.person.street = form.street.data.strip() if form.street.data else None
+        current_user.person.postal_code = form.postal_code.data.strip() if form.postal_code.data else None
+        current_user.person.city = form.city.data.strip() if form.city.data else None
+        current_user.person.nationality = form.nationality.data or None
         db.session.commit()
         flash(_("Angaben gespeichert."), "success")
         return redirect(url_for("club.profile_edit"))
@@ -2585,6 +2593,10 @@ def registration_add(event_id):
         if not dog_name:
             flash(_("Neuer Hund: bitte den Hundenamen angeben."), "danger")
             return redirect(url_for("club.event_detail", event_id=event_id))
+        # Chip-Pflicht (SW-Guide M-03): ein neuer Hund braucht eine Chip-Nr.
+        if not microchip:
+            flash(_("Neuer Hund: bitte die Chip-Nr. angeben (Pflicht)."), "danger")
+            return redirect(url_for("club.event_detail", event_id=event_id))
         try:
             dog = Dog(
                 name=dog_name,
@@ -2611,6 +2623,12 @@ def registration_add(event_id):
             dog.microchip = microchip
         if shsb and not dog.shsb:
             dog.shsb = shsb
+        # Chip-Pflicht (SW-Guide M-03): auch ein bestehender Hund muss eine Chip-Nr.
+        # haben – fehlt sie und wurde keine mitgegeben, hier zur Ergänzung auffordern.
+        if not dog.microchip:
+            db.session.rollback()
+            flash(_("Für diesen Hund fehlt die Chip-Nr. (Pflicht) – bitte Chip-Nr. ergänzen."), "danger")
+            return redirect(url_for("club.event_detail", event_id=event_id))
 
     # 2. Schon für dieses Turnier angemeldet?
     existing = db.session.execute(

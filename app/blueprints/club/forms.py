@@ -2,6 +2,10 @@ from flask_babel import lazy_gettext as _
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, IntegerField, TextAreaField, BooleanField, DecimalField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange
+from app.ioc_codes import IOC_COUNTRIES
+
+# Choices fürs Nationalitäts-Dropdown (IOC-Codes, leere Option zuerst = optional).
+_NATIONALITY_CHOICES = [("", "—")] + IOC_COUNTRIES
 
 
 class AddUserForm(FlaskForm):
@@ -127,6 +131,12 @@ class ProfileForm(FlaskForm):
     first_name = StringField(_("Vorname"), validators=[DataRequired(), Length(max=100)])
     last_name = StringField(_("Nachname"), validators=[DataRequired(), Length(max=100)])
     phone = StringField(_("Telefon"), validators=[Optional(), Length(max=50)])
+    # Adresse + Nationalität (SW-Guide M-03 / Tierschutzliste M-10). Optional, damit
+    # bestehende Profile ohne Zwangsnachtrag gespeichert werden können.
+    street = StringField(_("Strasse / Nr."), validators=[Optional(), Length(max=160)])
+    postal_code = StringField(_("PLZ"), validators=[Optional(), Length(max=20)])
+    city = StringField(_("Ort"), validators=[Optional(), Length(max=120)])
+    nationality = SelectField(_("Nationalität"), choices=_NATIONALITY_CHOICES, validators=[Optional()])
     # Verein des Läufers (pro Läufer). choices werden in der Route gesetzt;
     # 0 = kein Verein.
     club_id = SelectField(_("Verein"), coerce=int, validators=[Optional()])
@@ -182,8 +192,9 @@ class DogForm(FlaskForm):
     fapac_no = StringField(_("FAPAC (franz. Hundelizenz)"), validators=[Optional(), Length(max=50)])
     # Dt. VDH-Leistungsbuchnummer. Nur beim DEU-Typ relevant (VDH-Auslandsergebnis).
     leistungsbuch_no = StringField(_("Leistungsbuch-Nr. (VDH)"), validators=[Optional(), Length(max=50)])
-    # Chip-/Transpondernummer (optional, allgemein). U.a. fürs deutsche VDH-Formular.
-    microchip = StringField(_("Chip-Nr."), validators=[Optional(), Length(max=50)])
+    # Chip-/Transpondernummer. PFLICHT (SW-Guide M-03): u.a. fürs VDH-Formular und
+    # die Tierschutz-Teilnehmerliste; der Chip identifiziert den Hund eindeutig.
+    microchip = StringField(_("Chip-Nr."), validators=[DataRequired(), Length(max=50)])
     submit = SubmitField(_("Hund speichern"))
 
 
@@ -207,7 +218,8 @@ class DogDetailsForm(FlaskForm):
     shsb = StringField(_("SHSB-Nr."), validators=[Optional(), Length(max=50)])
     fapac_no = StringField(_("FAPAC (franz. Hundelizenz)"), validators=[Optional(), Length(max=50)])
     leistungsbuch_no = StringField(_("Leistungsbuch-Nr. (VDH)"), validators=[Optional(), Length(max=50)])
-    microchip = StringField(_("Chip-Nr."), validators=[Optional(), Length(max=50)])
+    # Chip-Pflicht (SW-Guide M-03), auch beim nachträglichen Bearbeiten.
+    microchip = StringField(_("Chip-Nr."), validators=[DataRequired(), Length(max=50)])
     submit = SubmitField(_("Speichern"))
 
 

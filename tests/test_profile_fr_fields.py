@@ -67,7 +67,7 @@ def test_profile_dogs_persists_french_dog_fields(app):
         r = client.post("/club/profile/dogs", data={
             "name": "Haze", "breed": "Border Collie",
             "license_kind": "FRA", "license_no": "104983",
-            "fapac_no": "D-12345", "sex": "M",
+            "fapac_no": "D-12345", "sex": "M", "microchip": "250000000000001",
         }, follow_redirects=True)
         assert r.status_code == 200
 
@@ -93,7 +93,7 @@ def test_profile_dogs_persists_swiss_and_german_fields(app):
         client.post("/club/profile/dogs", data={
             "name": "Fido", "breed": "Sheltie",
             "license_kind": "CH", "license_no": "55501",
-            "shsb": "SHSB-12345", "sex": "F",
+            "shsb": "SHSB-12345", "sex": "F", "microchip": "756000000000002",
             # ausgeblendete Fremdfelder dürfen beim CH-Typ nicht durchschlagen:
             "fapac_no": "SHOULD-NOT-STICK", "leistungsbuch_no": "SHOULD-NOT-STICK",
         }, follow_redirects=True)
@@ -109,7 +109,7 @@ def test_profile_dogs_persists_swiss_and_german_fields(app):
         client.post("/club/profile/dogs", data={
             "name": "Hund", "breed": "DSH",
             "license_kind": "DEU", "license_no": "77",
-            "leistungsbuch_no": "K-33333", "sex": "M",
+            "leistungsbuch_no": "K-33333", "sex": "M", "microchip": "250000000000002",
         }, follow_redirects=True)
         de_dog = db.session.execute(db.select(M.Dog).filter_by(license_no="GER-77")).scalar_one()
         assert de_dog.license_kind == M.LicenseKind.FOREIGN

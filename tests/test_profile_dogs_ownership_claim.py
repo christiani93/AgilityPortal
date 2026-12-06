@@ -20,6 +20,23 @@ def _make_user(email, first, last):
     return user.id
 
 
+def test_dog_requires_microchip(app):
+    """SW-Guide M-03: Chip-Nr. ist Pflicht beim Anlegen eines Hundes."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        user_id = _make_user("nochip@test.ch", "Kein", "Chip")
+        client = app.test_client()
+        _login(client, user_id)
+        r = client.post("/club/profile/dogs", data={
+            "name": "Ohne Chip", "license_kind": "CH", "license_no": "60001",
+        }, follow_redirects=True)
+        assert r.status_code == 200
+        # Kein Hund angelegt (Formular wegen fehlender Chip-Nr. ungültig).
+        assert db.session.execute(
+            db.select(M.Dog).filter_by(license_no="60001")
+        ).scalar_one_or_none() is None
+
+
 def test_claims_ownership_of_orphaned_dog(app):
     with app.app_context():
         app.config["WTF_CSRF_ENABLED"] = False
@@ -35,6 +52,7 @@ def test_claims_ownership_of_orphaned_dog(app):
 
         r = client.post("/club/profile/dogs", data={
             "name": "Smash", "license_kind": "CH", "license_no": "55512",
+            "microchip": "756000000000001",
         }, follow_redirects=True)
         assert r.status_code == 200
         assert "Besitzer".encode("utf-8") in r.data
@@ -66,6 +84,7 @@ def test_second_claimant_becomes_handler_not_owner(app):
 
         r = client.post("/club/profile/dogs", data={
             "name": "Smash", "license_kind": "CH", "license_no": "55512",
+            "microchip": "756000000000001",
         }, follow_redirects=True)
         assert r.status_code == 200
         assert "Hundeführer".encode("utf-8") in r.data
@@ -102,6 +121,7 @@ def test_owner_can_update_name_and_breed(app):
         r = client.post(f"/club/profile/dogs/{dog_id}/details", data={
             f"dog_{dog_id}-name": "Smash II", f"dog_{dog_id}-breed": "Border Collie",
             f"dog_{dog_id}-license_kind": "CH", f"dog_{dog_id}-license_no": "55512",
+            f"dog_{dog_id}-microchip": "756000000000001",
         }, follow_redirects=True)
         assert r.status_code == 200
 

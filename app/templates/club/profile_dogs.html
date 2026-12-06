@@ -135,7 +135,8 @@
               </div>
               <div class="col-auto">
                 {{ df.microchip.label(class="form-label mb-1") }}
-                {{ df.microchip(class="form-control form-control-sm") }}
+                {{ df.microchip(class="form-control form-control-sm" + (" is-invalid" if df.microchip.errors else "")) }}
+                {% for err in df.microchip.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
               </div>
               <div class="col-auto">
                 <button type="submit" class="btn btn-sm btn-success">{{ _('Speichern') }}</button>
@@ -257,7 +258,7 @@
       <div class="mb-3">
         {{ form.microchip.label(class="form-label") }}
         {{ form.microchip(class="form-control" + (" is-invalid" if form.microchip.errors else "")) }}
-        <div class="form-text">{{ _('Chip-/Transpondernummer (optional). Wird u.a. fürs deutsche VDH-Auslandsergebnis-Formular verwendet.') }}</div>
+        <div class="form-text">{{ _('Chip-/Transpondernummer (Pflicht). Identifiziert den Hund eindeutig; u.a. für das VDH-Auslandsergebnis-Formular und die Tierschutz-Teilnehmerliste.') }}</div>
         {% for err in form.microchip.errors %}
         <div class="invalid-feedback">{{ err }}</div>
         {% endfor %}
