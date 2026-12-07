@@ -231,10 +231,14 @@ class DogClassForm(FlaskForm):
         _("Kategorie"),
         choices=[("L", _("Large (L)")), ("I", _("Intermediate (I)")), ("M", _("Medium (M)")), ("S", _("Small (S)"))],
     )
+    # "Oldie" ist eine zusaetzliche Klasse (TKAMO-Sonderklasse fuer aeltere
+    # Hunde). Kein coerce=int mehr, weil "oldie" kein Integer ist — die Route
+    # (dog_update_class) parst den Wert: "1"/"2"/"3" -> class_level, "oldie" ->
+    # dog.is_oldie. Oldie-Hunde fallen aus dem TKAMO-Lizenzcheck-Upload.
     class_level = SelectField(
         _("Klasse"),
-        choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))],
-        coerce=int,
+        choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3")),
+                 ("oldie", _("Oldie"))],
     )
     submit = SubmitField(_("Speichern"))
 

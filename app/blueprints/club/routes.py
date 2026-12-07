@@ -1583,7 +1583,8 @@ def profile_dogs():
     for dog in dogs:
         cf = DogClassForm(prefix=f"dog_{dog.id}")
         cf.category.data = dog.category or "L"
-        cf.class_level.data = dog.class_level or 1
+        # "oldie" ist eine zusaetzliche Klassen-Auswahl; sonst die Klasse 1/2/3.
+        cf.class_level.data = "oldie" if dog.is_oldie else str(dog.class_level or 1)
         class_forms[dog.id] = cf
         df = DogDetailsForm(prefix=f"dog_{dog.id}")
         df.name.data = dog.name
@@ -1617,7 +1618,13 @@ def dog_update_class(dog_id):
     form = DogClassForm(prefix=f"dog_{dog_id}")
     if form.validate_on_submit():
         dog.category = form.category.data
-        dog.class_level = int(form.class_level.data)
+        # "oldie" ist eine zusaetzliche Klasse: Flag setzen, class_level (die
+        # zugrunde liegende Groessen-Klasse) unveraendert lassen. Bei 1/2/3 das
+        # Flag wieder loeschen und die Klasse normal uebernehmen.
+        is_oldie = (form.class_level.data == "oldie")
+        dog.is_oldie = is_oldie
+        if not is_oldie:
+            dog.class_level = int(form.class_level.data)
         # Alle offenen Anmeldungen dieses Hundes aktualisieren
         category_full = _CATEGORY_CODE_MAP.get(dog.category, dog.category)
         open_regs = db.session.execute(
@@ -1626,7 +1633,8 @@ def dog_update_class(dog_id):
         ).scalars().all()
         for reg in open_regs:
             reg.category_code = category_full
-            reg.class_level = dog.class_level
+            if not is_oldie:
+                reg.class_level = dog.class_level
         db.session.commit()
         if open_regs:
             flash(_("Klasse/Kategorie gespeichert. %(n)s offene Anmeldung(en) wurden aktualisiert.", n=len(open_regs)), "success")

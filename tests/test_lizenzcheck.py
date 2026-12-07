@@ -130,6 +130,75 @@ def test_lizenzcheck_rows_dedups_within_event_and_skips_foreign(app):
         assert licenses == ["20001"]  # CH-Hund nur einmal, FOREIGN raus
 
 
+def test_lizenzcheck_rows_skips_oldie(app):
+    """Oldie-Hunde (zusaetzliche Klasse) gehoeren laut TKAMO-Weisung 2027 nicht
+    in den Lizenzcheck-Upload und werden uebersprungen — wie FOREIGN."""
+    with app.app_context():
+        event = Event(name="E")
+        db.session.add(event)
+        db.session.flush()
+        person = Person(first_name="A", last_name="B", email="a@b.ch")
+        normal = Dog(name="Normal", license_no="30001", license_kind=LicenseKind.CH)
+        oldie = Dog(name="Oldie", license_no="30002", license_kind=LicenseKind.CH,
+                    is_oldie=True)
+        db.session.add_all([person, normal, oldie])
+        db.session.flush()
+        for dog in (normal, oldie):
+            db.session.add(Registration(
+                event_id=event.id, dog_id=dog.id, handler_id=person.id,
+                status=RegistrationStatus.CONFIRMED, class_level=1, category_code="Large"))
+        db.session.commit()
+
+        rows = _lizenzcheck_rows([event.id])
+        licenses = [reg.dog.license_no for _ev, reg in rows]
+        assert licenses == ["30001"]  # Oldie raus
+
+
+def test_dog_update_class_sets_and_clears_oldie(app):
+    """Die Klassen-Verwaltung fuehrt "Oldie" als zusaetzliche Klasse: Auswahl
+    "oldie" setzt dog.is_oldie (class_level bleibt), Auswahl 1/2/3 loescht es."""
+    from app.models import User, DogOwner, DogOwnerRole
+
+    app.config["WTF_CSRF_ENABLED"] = False  # Form-POST im Test ohne Token
+
+    with app.app_context():
+        person = Person(first_name="Own", last_name="Er", email="owner@test.ch")
+        db.session.add(person)
+        db.session.flush()
+        user = User(email="owner@test.ch", person_id=person.id)
+        user.set_password("pw")
+        dog = Dog(name="D", license_no="40001", license_kind=LicenseKind.CH,
+                  category="L", class_level=2)
+        db.session.add_all([user, dog])
+        db.session.flush()
+        db.session.add(DogOwner(dog_id=dog.id, person_id=person.id,
+                                role=DogOwnerRole.OWNER))
+        db.session.commit()
+        dog_id, user_id = dog.id, user.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(user_id)
+        sess["_fresh"] = True
+
+    # "oldie" waehlen -> Flag gesetzt, class_level unveraendert (2).
+    # Feldnamen mit prefix "dog_<id>-" (DogClassForm(prefix=...)).
+    client.post(f"/club/profile/dogs/{dog_id}/class",
+                data={f"dog_{dog_id}-category": "L", f"dog_{dog_id}-class_level": "oldie"})
+    with app.app_context():
+        d = db.session.get(Dog, dog_id)
+        assert d.is_oldie is True
+        assert d.class_level == 2
+
+    # zurueck auf Klasse 3 -> Flag geloescht, class_level = 3
+    client.post(f"/club/profile/dogs/{dog_id}/class",
+                data={f"dog_{dog_id}-category": "L", f"dog_{dog_id}-class_level": "3"})
+    with app.app_context():
+        d = db.session.get(Dog, dog_id)
+        assert d.is_oldie is False
+        assert d.class_level == 3
+
+
 # ── Multi-Event-Tests ───────────────────────────────────────────────────────
 
 def test_multi_event_token_encode_decode_list(app):
@@ -468,3 +537,4 @@ def test_multi_event_tkamo_import_class_mismatch(app):
 		assert "20002" in inactive_licenses[0]
 		assert name_changes == []
 		assert class_emails == []
+

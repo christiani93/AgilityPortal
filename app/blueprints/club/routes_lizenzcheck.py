@@ -93,6 +93,10 @@ def _lizenzcheck_rows(event_ids: list[int]) -> list[tuple[int, Registration]]:
                 continue
             if dog.license_kind == LicenseKind.FOREIGN:
                 continue
+            # Oldies gehoeren laut TKAMO-Weisung 2027 §2.2.2 NICHT in den
+            # Lizenzcheck-Upload ("alle Oldies-Lizenznummern im File loeschen").
+            if dog.is_oldie:
+                continue
             lic = (dog.license_no or "").strip()
             if not lic or lic in seen:
                 continue

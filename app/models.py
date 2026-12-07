@@ -257,6 +257,13 @@ class Dog(db.Model):
     tka_issue_message = db.Column(db.Text)
     category = db.Column(db.String(1), nullable=True)   # L / I / M / S
     class_level = db.Column(db.Integer, nullable=True)  # 1 / 2 / 3
+    # Oldie = TKAMO-Sonderklasse fuer aeltere Hunde. Ein Oldie-Hund startet in der
+    # Oldie-Klasse statt in 1/2/3 und wird NICHT in den TKAMO-Lizenzcheck-Upload
+    # aufgenommen (Weisung 2027 §2.2.2: "alle Oldies-Lizenznummern im File
+    # loeschen" — Oldies brauchen keinen Lizenzcheck). In der Klassen-Verwaltung
+    # (DogClassForm) als zusaetzliche Klassen-Auswahl neben 1/2/3 gefuehrt;
+    # `class_level` bleibt daneben als zugrunde liegende Kategorie-Klasse erhalten.
+    is_oldie = db.Column(db.Boolean, nullable=False, server_default="0", default=False)
     breed = db.Column(db.String(120), nullable=True)    # Rasse (aus AOA-Import)
     # Franz. Zusatzangaben des Hundes (nur fuer FR-Teilnehmer, CNEAC-Formular):
     # FAPAC = franz. Hundelizenz, sex = Geschlecht (M/F).

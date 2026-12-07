@@ -53,7 +53,9 @@
           </div>
           <div class="col-auto">
             <small class="text-muted d-block">{{ _('Klasse') }}</small>
-            {% if dog.class_level %}
+            {% if dog.is_oldie %}
+              <span class="badge bg-light text-dark border fs-6">{{ _('Oldie') }}</span>
+            {% elif dog.class_level %}
               <span class="badge bg-light text-dark border fs-6">{{ _('Klasse') }} {{ dog.class_level }}</span>
             {% else %}
               <span class="text-muted fst-italic">{{ _('nicht gesetzt') }}</span>
