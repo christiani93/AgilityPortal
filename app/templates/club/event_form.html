@@ -158,6 +158,14 @@ async function tkamo_load() {
   const status = document.getElementById('tkamo_status');
   if (!ais) { status.textContent = '{{ _("Bitte AIS-Nummer eingeben.") }}'; return; }
   status.textContent = '{{ _("Lade…") }}';
+
+  // AOA-Anmeldeportal-Link folgt immer diesem Muster (braucht keinen TKAMO-Abruf,
+  // reine AIS-Nummer als editid1) — nur den Text vorbefüllen, Checkbox bleibt manuell.
+  const urlField = document.querySelector('[name=registration_url]');
+  if (urlField && !urlField.value.trim()) {
+    urlField.value = 'https://www.agilitysports.ch/_appl/aoa/sportler/Turnierdetails_view.php?editid1=' + encodeURIComponent(ais);
+  }
+
   try {
     const r = await fetch('/club/tkamo/' + encodeURIComponent(ais));
     const d = await r.json();
@@ -192,6 +200,13 @@ async function tkamo_load() {
         const match = Array.from(sel.options).find(o => o.text.trim().toLowerCase() === target);
         if (match) sel.value = match.value;
       }
+    }
+
+    if (d.pruefungsleiter) document.querySelector('[name=pruefungsleiter]').value = d.pruefungsleiter;
+    if (d.max_participants) document.querySelector('[name=max_participants]').value = d.max_participants;
+    if (d.entry_fee != null) document.querySelector('[name=entry_fee]').value = d.entry_fee;
+    if (typeof d.bitches_in_season === 'boolean') {
+      document.querySelector('[name=allows_bitches_in_season]').checked = d.bitches_in_season;
     }
 
     status.textContent = '✅ {{ _("Daten geladen — bitte prüfen und speichern.") }}';
