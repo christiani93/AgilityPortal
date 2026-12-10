@@ -82,7 +82,11 @@ def _parse_soup(soup, url: str) -> dict:
         cells = tr.find_all(["td", "th"])
         if len(cells) >= 2:
             label = cells[0].get_text(" ", strip=True)
-            value = cells[1].get_text(" ", strip=True)
+            # TKAMO trennt mehrere Richter nur per <br> (kein Komma im Text) —
+            # sonst verschmelzen die Namen zu einem unparsbaren Blob und
+            # _prefill_present_judges findet keinen Treffer mehr.
+            sep = ", " if label == "Richter" else " "
+            value = cells[1].get_text(sep, strip=True)
             if label:
                 rows[label] = value
 
@@ -98,6 +102,9 @@ def _parse_soup(soup, url: str) -> dict:
 
 def _parse_text(html: str, url: str) -> dict:
     """Textbasierter Fallback-Parser mittels Regex auf dem HTML-Text."""
+    # <br> (z.B. bei mehreren Richtern) zu Komma, bevor alle Tags verschwinden,
+    # sonst verschmelzen die Zeilen zu einem unparsbaren Blob (siehe _parse_soup).
+    html = re.sub(r'<br\s*/?>', ', ', html, flags=re.IGNORECASE)
     # Tags entfernen
     clean = re.sub(r'<[^>]+>', ' ', html)
     clean = re.sub(r'\s+', ' ', clean)
