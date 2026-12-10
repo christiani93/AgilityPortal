@@ -828,7 +828,9 @@
             {% elif run.run_type == 'jumping' %}<span class="badge bg-success">Jumping</span>
             {% else %}<span class="badge bg-warning text-dark">{{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}</span>{% endif %}
           </td>
-          <td>{{ run.CATEGORY_LABELS.get(run.category, run.category) }}</td>
+          <td>{{ run.CATEGORY_LABELS.get(run.category, run.category) }}
+            {% if run.is_final %}<span class="badge bg-dark ms-1">{{ _('Final') }}</span>{% endif %}
+          </td>
           <td>{{ _('Klasse') }} {{ run.class_level }}</td>
           <td class="text-muted small">{{ run.judge.full_name if run.judge else "—" }}</td>
           <td class="text-end">
@@ -863,8 +865,21 @@
           {{ run_form.category(class="form-select form-select-sm") }}
         </div>
         <div class="col-auto">
-          {{ run_form.class_level.label(class="form-label mb-1 small") }}
-          {{ run_form.class_level(class="form-select form-select-sm") }}
+          {{ run_form.class_level.label(class="form-label mb-1 small d-block") }}
+          <div class="d-flex gap-2">
+            {% for subfield in run_form.class_level %}
+            <div class="form-check form-check-inline me-0">
+              {{ subfield(class="form-check-input") }}
+              {{ subfield.label(class="form-check-label small") }}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-auto">
+          <div class="form-check">
+            {{ run_form.is_final(class="form-check-input") }}
+            {{ run_form.is_final.label(class="form-check-label small") }}
+          </div>
         </div>
         <div class="col-auto">
           <button type="submit" class="btn btn-primary btn-sm">{{ _('Hinzufügen') }}</button>

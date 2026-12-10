@@ -1,6 +1,7 @@
 from flask_babel import lazy_gettext as _
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, IntegerField, TextAreaField, BooleanField, DecimalField
+from wtforms import StringField, PasswordField, SubmitField, SelectField, SelectMultipleField, DateField, IntegerField, TextAreaField, BooleanField, DecimalField
+from wtforms.widgets import ListWidget, CheckboxInput
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange
 from app.ioc_codes import IOC_COUNTRIES
 
@@ -96,10 +97,18 @@ class EventRunForm(FlaskForm):
             ("S", _("Small (S)")),
         ],
     )
-    class_level = SelectField(
-        _("Klasse"),
+    class_level = SelectMultipleField(
+        _("Klasse(n)"),
         choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))],
         coerce=int,
+        default=["1"],
+        validators=[DataRequired(message=_("Bitte mindestens eine Klasse wählen."))],
+        widget=ListWidget(prefix_label=False),
+        option_widget=CheckboxInput(),
+    )
+    is_final = BooleanField(
+        _("Final-Lauf (Spezialturnier)"),
+        default=False,
     )
     submit = SubmitField(_("Lauf hinzufügen"))
 

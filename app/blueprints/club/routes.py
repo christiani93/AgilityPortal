@@ -1091,25 +1091,35 @@ def event_run_add(event_id):
     _assert_event_access(event)
     form = EventRunForm()
     if form.validate_on_submit():
-        existing = db.session.execute(
-            db.select(EventRun).filter_by(
-                event_id=event_id,
-                run_type=form.run_type.data,
-                category=form.category.data,
-                class_level=int(form.class_level.data),
-            )
-        ).scalar_one_or_none()
-        if existing:
-            flash(_("Dieser Lauf ist bereits vorhanden."), "warning")
-        else:
+        is_final = form.is_final.data
+        added = 0
+        skipped = 0
+        for class_level in form.class_level.data:
+            existing = db.session.execute(
+                db.select(EventRun).filter_by(
+                    event_id=event_id,
+                    run_type=form.run_type.data,
+                    category=form.category.data,
+                    class_level=class_level,
+                    is_final=is_final,
+                )
+            ).scalar_one_or_none()
+            if existing:
+                skipped += 1
+                continue
             db.session.add(EventRun(
                 event_id=event_id,
                 run_type=form.run_type.data,
                 category=form.category.data,
-                class_level=int(form.class_level.data),
+                class_level=class_level,
+                is_final=is_final,
             ))
-            db.session.commit()
-            flash(_("Lauf hinzugefügt."), "success")
+            added += 1
+        db.session.commit()
+        if added:
+            flash(_("%(n)s Lauf/Läufe hinzugefügt.", n=added), "success")
+        if skipped:
+            flash(_("%(n)s Lauf/Läufe waren bereits vorhanden.", n=skipped), "warning")
     return redirect(url_for("club.event_detail", event_id=event_id))
 
 
