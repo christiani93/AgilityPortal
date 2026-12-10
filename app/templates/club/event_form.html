@@ -166,20 +166,32 @@ async function tkamo_load() {
     if (d.title)    document.querySelector('[name=name]').value = d.title;
     if (d.location) document.querySelector('[name=location]').value = d.location;
 
-    // Datum + Zeit für datetime-local Felder
+    // Felder sind type="date" (YYYY-MM-DD) — kein Zeitanteil anhängen, sonst verwirft
+    // der Browser den Wert still (sah wie "nicht geladen" aus, war aber ein Format-Fehler).
     if (d.date_from) {
       const f = document.querySelector('[name=starts_at]');
-      if (f) f.value = d.date_from + 'T08:00';
+      if (f) f.value = d.date_from;
       const t = document.querySelector('[name=ends_at]');
-      if (t) t.value = d.date_from + 'T18:00';
+      if (t) t.value = d.event_date_to || d.date_from;
     }
     if (d.registration_open) {
       const f = document.querySelector('[name=registration_open_at]');
-      if (f) f.value = d.registration_open + 'T00:00';
+      if (f) f.value = d.registration_open;
     }
     if (d.registration_close) {
       const f = document.querySelector('[name=registration_close_at]');
-      if (f) f.value = d.registration_close + 'T23:59';
+      if (f) f.value = d.registration_close;
+    }
+
+    // Verein per Namensabgleich vorauswählen (nur bei eindeutigem Treffer; Dropdown
+    // ist sonst Dateneingabe-Fehlerquelle — lieber unausgefüllt als falsch).
+    if (d.club_name) {
+      const sel = document.querySelector('[name=club_id]');
+      if (sel) {
+        const target = d.club_name.trim().toLowerCase();
+        const match = Array.from(sel.options).find(o => o.text.trim().toLowerCase() === target);
+        if (match) sel.value = match.value;
+      }
     }
 
     status.textContent = '✅ {{ _("Daten geladen — bitte prüfen und speichern.") }}';
