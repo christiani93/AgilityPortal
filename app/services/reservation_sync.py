@@ -82,6 +82,42 @@ def _event_payload(event, contact_name: str, contact_email: str,
     }
 
 
+def fetch_reservation(reservation_id: int) -> tuple[dict | None, str]:
+    """
+    Holt eine Kurzvorschau einer bestehenden AdminPortal-Reservation (für den
+    Fall, dass sie dort direkt angelegt wurde und noch an kein AgilityPortal-
+    Turnier verknüpft ist — die übliche "An bestehende Reservation anhängen"-
+    Auswahl kennt nur Reservationen, die schon ein Turnier hier haben).
+
+    Gibt (daten, "") oder (None, fehlermeldung) zurück.
+    """
+    url = _base_url()
+    if not url or not current_app.config.get("WEBSITE_API_TOKEN"):
+        return None, "WEBSITE_API_URL oder WEBSITE_API_TOKEN nicht konfiguriert."
+    try:
+        resp = requests.get(f"{url}/api/reservations/{reservation_id}",
+                            headers=_api_headers(), timeout=15)
+        if resp.status_code == 404:
+            return None, f"Reservation #{reservation_id} nicht gefunden."
+        resp.raise_for_status()
+        return resp.json(), ""
+    except requests.RequestException as e:
+        return None, f"Netzwerkfehler: {e}"
+
+
+def link_existing_reservation(event, reservation_id: int) -> tuple[bool, str]:
+    """
+    Verknüpft dieses Event direkt mit einer AdminPortal-Reservation, die per ID
+    bekannt ist (z.B. dort manuell erfasst, noch ohne Turnier-Link) — und
+    synchronisiert danach die Turnierdaten dorthin.
+    """
+    data, err = fetch_reservation(reservation_id)
+    if data is None:
+        return False, err
+    event.reservation_id = reservation_id
+    return update_reservation(event)
+
+
 def create_reservation(event, contact_name: str, contact_email: str,
                        contact_phone: str = "", club: str = "",
                        notes: str = "",

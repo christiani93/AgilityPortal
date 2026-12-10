@@ -576,6 +576,30 @@
       </button>
     </form>
     {% endif %}
+
+    {% if current_user.is_superadmin %}
+    {# ── Oder per AdminPortal-Reservation-ID verknüpfen (z.B. dort direkt
+       erfasste Reservation, die noch an kein Turnier hier gebunden ist —
+       reservation_candidates erfasst nur Reservationen, die bereits ein
+       AgilityPortal-Turnier haben). Nur Superadmin: interne ID, nicht für
+       Veranstalter zum Raten/Eingeben gedacht. #}
+    <hr class="my-3">
+    <p class="text-muted small mb-2">
+      {{ _('Oder per AdminPortal-Reservation-ID verknüpfen (z.B. dort direkt erfasst):') }}
+    </p>
+    <form method="post" action="{{ url_for('club.event_reservation_link', event_id=event.id) }}"
+          class="d-flex gap-2 align-items-end flex-wrap">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label class="form-label small text-muted mb-1">{{ _('Reservation-ID') }}</label>
+        <input type="number" name="reservation_id" class="form-control form-control-sm" style="max-width:120px;" required>
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline-primary">
+        🔗 {{ _('Verknüpfen') }}
+      </button>
+    </form>
+    {% endif %}
+
     {% else %}
     <p class="text-muted small mb-0">{{ _('Reservationsanfragen laufen aktuell über das AdminPortal.') }}</p>
     {% endif %}
@@ -853,6 +877,7 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-agility">{{ _('Alle Agility') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-jumping">{{ _('Alle Jumping') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-standard">{{ _('Standard (Agi+Jump S/M/I/L × 1/2/3)') }}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-selected">{{ _('Alle Kategorien/Klassen (oben gewählter Typ)') }}</button>
       </div>
     </div>
   </div>
@@ -1303,5 +1328,11 @@ document.getElementById('btn-add-all-jumping').addEventListener('click', () =>
   submitSequential(CATS.flatMap(c => CLS.map(k => ['jumping',c,k]))));
 document.getElementById('btn-add-standard').addEventListener('click', () =>
   submitSequential(['agility','jumping'].flatMap(t => CATS.flatMap(c => CLS.map(k => [t,c,k])))));
+// Generisch für jeden Lauftyp (auch Open/Tunnellauf, die keinen eigenen Button
+// haben) — nimmt den im Dropdown oben gewählten Typ.
+document.getElementById('btn-add-all-selected').addEventListener('click', () => {
+  const type = document.querySelector('#add-run-panel [name=run_type]').value;
+  submitSequential(CATS.flatMap(c => CLS.map(k => [type,c,k])));
+});
 </script>
 {% endblock %}

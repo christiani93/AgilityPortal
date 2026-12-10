@@ -199,6 +199,44 @@ def event_reservation_join(event_id):
     return redirect(url_for("club.event_detail", event_id=event_id))
 
 
+# ── Turnier mit einer per ID bekannten AdminPortal-Reservation verknüpfen ────
+# Nur Superadmin: eine AdminPortal-Reservation-ID ist ein internes Identifier
+# (z.B. dort direkt erfasst, z.B. ueber Bexio/manuell) — ein Club-Organizer hat
+# keinen Grund, fremde IDs zu erraten/einzugeben.
+
+@club_bp.route("/events/<int:event_id>/reservation-link", methods=["POST"])
+@login_required
+def event_reservation_link(event_id):
+    if not current_user.is_superadmin:
+        abort(404)
+    event = db.get_or_404(Event, event_id)
+
+    if event.reservation_id:
+        flash(_("Dieses Turnier hängt bereits an einer Reservation."), "warning")
+        return redirect(url_for("club.event_detail", event_id=event_id))
+
+    reservation_id = request.form.get("reservation_id", type=int)
+    if not reservation_id:
+        flash(_("Bitte eine gültige Reservation-ID angeben."), "warning")
+        return redirect(url_for("club.event_detail", event_id=event_id))
+
+    try:
+        from app.services.reservation_sync import link_existing_reservation
+        ok, err = link_existing_reservation(event, reservation_id)
+        if ok:
+            db.session.commit()
+            flash(_("Turnier mit Reservation #%(id)d verknüpft und synchronisiert.",
+                    id=reservation_id), "success")
+        else:
+            db.session.rollback()
+            flash(_("Verknüpfung fehlgeschlagen: %(error)s", error=err), "danger")
+    except Exception as e:
+        db.session.rollback()
+        flash(_("Fehler: %(error)s", error=str(e)), "danger")
+
+    return redirect(url_for("club.event_detail", event_id=event_id))
+
+
 # ── Reservation mit aktuellen Event-Daten aktualisieren ──────────────────────
 
 @club_bp.route("/events/<int:event_id>/reservation-sync", methods=["POST"])
