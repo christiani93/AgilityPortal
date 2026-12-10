@@ -26,11 +26,11 @@ def _seed():
 
 # ── Reservationsanfrage ──────────────────────────────────────────────────────
 
-def test_reservation_buttons_hidden_by_default(app):
+def test_reservation_buttons_hidden_for_club_admin_by_default(app):
     with app.app_context():
-        event_id, superadmin_id, _ = _seed()
+        event_id, _, club_admin_id = _seed()
         client = app.test_client()
-        _login(client, superadmin_id)
+        _login(client, club_admin_id)
 
         resp = client.get(f"/club/events/{event_id}")
         html = resp.get_data(as_text=True)
@@ -38,12 +38,12 @@ def test_reservation_buttons_hidden_by_default(app):
         assert "über das AdminPortal" in html
 
 
-def test_reservation_routes_404_by_default(app):
+def test_reservation_routes_404_for_club_admin_by_default(app):
     with app.app_context():
         app.config["WTF_CSRF_ENABLED"] = False
-        event_id, superadmin_id, _ = _seed()
+        event_id, _, club_admin_id = _seed()
         client = app.test_client()
-        _login(client, superadmin_id)
+        _login(client, club_admin_id)
 
         assert client.post(f"/club/events/{event_id}/reservation-request",
                             data={"contact_name": "x", "contact_email": "x@y.ch"}).status_code == 404
@@ -53,12 +53,39 @@ def test_reservation_routes_404_by_default(app):
 def test_reservation_buttons_visible_when_flag_on(app):
     with app.app_context():
         app.config["ORGANIZER_RESERVATION_ACTIONS_ENABLED"] = True
+        event_id, _, club_admin_id = _seed()
+        client = app.test_client()
+        _login(client, club_admin_id)
+
+        resp = client.get(f"/club/events/{event_id}")
+        assert "Reservationsanfrage senden" in resp.get_data(as_text=True)
+
+
+# Superadmin hat keinen eigenen Club und braucht fuer Reservationsanfragen keinen
+# AdminPortal-Umweg — sieht die Buttons/Routen daher IMMER, auch ohne Flag
+# (Chris-Entscheid 2026-12-10: das Flag soll nur normale Veranstalter betreffen,
+# die keinen AdminPortal-Zugang haben).
+
+def test_reservation_buttons_visible_for_superadmin_regardless_of_flag(app):
+    with app.app_context():
         event_id, superadmin_id, _ = _seed()
         client = app.test_client()
         _login(client, superadmin_id)
 
         resp = client.get(f"/club/events/{event_id}")
         assert "Reservationsanfrage senden" in resp.get_data(as_text=True)
+
+
+def test_reservation_routes_not_404_for_superadmin_regardless_of_flag(app):
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, superadmin_id, _ = _seed()
+        client = app.test_client()
+        _login(client, superadmin_id)
+
+        assert client.post(f"/club/events/{event_id}/reservation-request",
+                            data={"contact_name": "x", "contact_email": "x@y.ch"}).status_code != 404
+        assert client.post(f"/club/events/{event_id}/reservation-sync").status_code != 404
 
 
 # ── TKAMO-Agenda ─────────────────────────────────────────────────────────────

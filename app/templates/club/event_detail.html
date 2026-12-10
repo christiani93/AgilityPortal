@@ -95,7 +95,8 @@
     {% endif %}
 
     {% if event.ais_turniernummer %}
-      <span class="badge bg-dark">AIS-Nr. {{ event.ais_turniernummer }}</span>
+      <a href="https://www.tkamo.ch/?lang=de&amp;n0=agenda&amp;n1=&amp;detail={{ event.ais_turniernummer }}"
+         target="_blank" rel="noopener" class="badge bg-dark text-decoration-none">AIS-Nr. {{ event.ais_turniernummer }}</a>
     {% endif %}
     {% if event.registration_close_at %}
       <span class="badge bg-light text-dark border">
@@ -488,9 +489,10 @@
   <div class="card-body">
     {% if not event.reservation_id %}
     {# ── Neue Anfrage ─────────────────────────────────────────────────────── #}
-    {# Buttons vorerst ausgeblendet (schnellerer Rollout) — Flag:
-       ORGANIZER_RESERVATION_ACTIONS_ENABLED, siehe app/__init__.py. #}
-    {% if organizer_reservation_actions_enabled %}
+    {# Für normale Veranstalter per Flag ausgeblendet (schnellerer Rollout, haben
+       keinen AdminPortal-Zugang) — Flag: ORGANIZER_RESERVATION_ACTIONS_ENABLED,
+       siehe app/__init__.py. Superadmin sieht es immer. #}
+    {% if organizer_reservation_actions_enabled or current_user.is_superadmin %}
     <p class="text-muted small mb-3">
       {{ _('Sendet eine Reservationsanfrage für die Zeitnehmungs-Dienstleistung an admin.z-b.tech.') }}
       {{ _('Turnierdaten (Name, Datum, Ort) werden automatisch übernommen.') }}
@@ -592,7 +594,7 @@
       {% endfor %}
     </ul>
     {% endif %}
-    {% if organizer_reservation_actions_enabled %}
+    {% if organizer_reservation_actions_enabled or current_user.is_superadmin %}
     <p class="text-muted small mb-3">
       {{ _('Überträgt aktuelle Turnierdaten (Name, Datum, Ort, Teilnehmer) an die bestehende Anfrage.') }}
       {% if reservation_group %}{{ _('Es werden alle Turniere dieser Reservation gemeinsam gesendet.') }}{% endif %}
