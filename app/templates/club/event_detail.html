@@ -657,6 +657,11 @@
          class="btn btn-sm btn-outline-primary">
         ⬇ {{ _('CSV für TKAMO exportieren') }}
       </a>
+      <a href="{{ url_for('club.event_tierschutzliste_csv', event_id=event.id) }}"
+         class="btn btn-sm btn-outline-secondary"
+         title="{{ _('Teilnehmerliste mit Adresse/Nationalität und Mikrochip der Hunde – auf Verlangen dem Veterinäramt vorzuweisen (Tierschutzverordnung).') }}">
+        ⬇ {{ _('Teilnehmerliste Tierschutz (CSV)') }}
+      </a>
     </div>
     {% if event.lizenzcheck_done_at %}
     <hr class="my-3">

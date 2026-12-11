@@ -25,6 +25,7 @@ from flask_mail import Message
 from itsdangerous import URLSafeSerializer, BadSignature
 
 from app.extensions import db, mail
+from app.ioc_codes import IOC_COUNTRIES
 from app.models import Dog, Event, LicenseKind, Registration, RegistrationStatus, User, split_events_upcoming_past
 from .routes import club_bp, _assert_event_access
 
@@ -187,6 +188,85 @@ def event_lizenzcheck_csv(event_id):
         output.getvalue().encode("cp1252", errors="replace"),
         content_type="text/csv; charset=windows-1252",
         headers={"Content-Disposition": f'attachment; filename="lizenzcheck_{event_id}.csv"'},
+    )
+
+
+# ── 1a. Teilnehmerliste nach Tierschutzverordnung (SW-Guide M-10 / TSchV Art. 30a) ──
+
+@club_bp.get("/events/<int:event_id>/tierschutzliste/csv")
+@login_required
+def event_tierschutzliste_csv(event_id):
+    """SW-Guide M-10 (TSchV Art. 30a Abs. 2 lit. a / Abs. 6): Teilnehmerliste fürs
+    Veterinäramt. Pro teilnehmende Person (Hundeführer) Name, Adresse und
+    Nationalität plus Anzahl und Mikrochip-Identifikation der mitgeführten Hunde.
+
+    Anders als der Lizenzcheck werden hier ALLE aktiven Anmeldungen gelistet —
+    auch ausländische Hunde und Oldies (tierschutzrelevant) und ohne Lizenz-Dedup.
+    """
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+
+    ioc_label = dict(IOC_COUNTRIES)   # IOC-Code → deutscher Klarname
+
+    regs = db.session.execute(
+        db.select(Registration)
+        .filter_by(event_id=event_id)
+        .filter(Registration.status.in_(_LIZENZCHECK_STATUSES))
+    ).scalars().all()
+
+    # Nach teilnehmender Person (handler) gruppieren, Hunde je Person sammeln.
+    # Ein Hund kann pro Person mehrfach gemeldet sein (mehrere Läufe) → dedup per dog.id.
+    people: dict[int, dict] = {}
+    for reg in regs:
+        handler = reg.handler
+        dog = reg.dog
+        if not handler or not dog:
+            continue
+        entry = people.setdefault(handler.id, {"person": handler, "dogs": []})
+        if dog.id not in {d.id for d in entry["dogs"]}:
+            entry["dogs"].append(dog)
+
+    def _person_key(e):
+        p = e["person"]
+        return ((p.last_name or "").lower(), (p.first_name or "").lower())
+
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";", lineterminator="\r\n")
+    writer.writerow([
+        "Nachname", "Vorname", "Adresse", "PLZ", "Ort", "Nationalität",
+        "Anzahl Hunde", "Hundename", "Mikrochipnummer", "Lizenznummer",
+    ])
+
+    for entry in sorted(people.values(), key=_person_key):
+        p = entry["person"]
+        dogs = sorted(entry["dogs"], key=lambda d: (d.name or "").lower())
+        nat = ioc_label.get((p.nationality or "").upper(), p.nationality or "")
+        n_dogs = len(dogs)
+        # Eine Zeile pro Hund (Personendaten wiederholt) → das Veterinäramt kann
+        # je Tier die Chipnummer abgleichen; die Spalte "Anzahl Hunde" fasst zusammen.
+        for dog in dogs:
+            writer.writerow([
+                p.last_name or "",
+                p.first_name or "",
+                p.street or "",
+                p.postal_code or "",
+                p.city or "",
+                nat,
+                n_dogs,
+                dog.name or "",
+                dog.microchip or "",
+                dog.license_no or "",
+            ])
+
+    # utf-8-sig: diese Liste liest der Veranstalter selbst (Excel) — BOM sorgt für
+    # korrekte Umlaut-Darstellung; KEIN cp1252 wie beim TKAMO-Lizenzcheck.
+    filename = f"teilnehmerliste_tierschutz_{event_id}.csv"
+    return Response(
+        output.getvalue().encode("utf-8-sig"),
+        content_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
