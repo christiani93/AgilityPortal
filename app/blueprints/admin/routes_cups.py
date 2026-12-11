@@ -6,7 +6,7 @@ Zugriff: via ADMIN_KEY (gleiche Authentifizierung wie andere Admin-Routen)
 import json
 from functools import wraps
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for, current_app
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for, current_app
 
 from flask_login import current_user
 
@@ -108,6 +108,25 @@ def cup_detail(cup_id):
         finals=finals,
         clubs=clubs,
         admin_key=_admin_key(),
+    )
+
+
+# ── Gesamtwertung als PDF ──────────────────────────────────────────────────────
+
+@cups_admin_bp.get("/admin/cups/<int:cup_id>/standings.pdf")
+@_require_admin_key
+def cup_standings_pdf(cup_id):
+    cup = db.get_or_404(Cup, cup_id)
+    from app.services.cup_standings import compute_standings
+    from app.services.cup_standings_pdf import build_cup_standings_pdf
+    standings = compute_standings(cup)
+    if not standings:
+        flash("Noch keine Resultate für eine Gesamtwertung vorhanden.", "warning")
+        return redirect(url_for("cups_admin.cup_detail", cup_id=cup_id, key=_admin_key()))
+    pdf_bytes, filename = build_cup_standings_pdf(cup, standings)
+    return Response(
+        pdf_bytes, mimetype="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
 
 

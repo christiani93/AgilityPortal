@@ -1,5 +1,5 @@
 """Öffentliche Cup-Ranglisten und Finale (ohne Login)."""
-from flask import Blueprint, abort, render_template
+from flask import Blueprint, Response, abort, render_template
 
 from app.models import Cup, CupFinal
 from app.services.cup_standings import compute_standings
@@ -27,6 +27,23 @@ def cup_standings(cup_id):
     finals = CupFinal.query.filter_by(cup_id=cup_id, is_published=True).all()
     return render_template("public/cups/standings.html", cup=cup, qualification=qualification,
                            season_standings=season_standings, finals=finals)
+
+
+@public_cups_bp.get("/cups/<int:cup_id>/standings.pdf")
+def cup_standings_pdf(cup_id):
+    """Öffentliche Cup-Gesamtwertung als druckbares PDF (nur wenn Punktewertung)."""
+    cup = Cup.query.filter_by(id=cup_id, is_active=True).first_or_404()
+    if not cup.points_map:
+        abort(404)
+    standings = compute_standings(cup)
+    if not standings:
+        abort(404)
+    from app.services.cup_standings_pdf import build_cup_standings_pdf
+    pdf_bytes, filename = build_cup_standings_pdf(cup, standings)
+    return Response(
+        pdf_bytes, mimetype="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
 
 
 @public_cups_bp.get("/cups/<int:cup_id>/finals/<int:final_id>")
