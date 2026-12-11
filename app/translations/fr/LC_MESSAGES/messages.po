@@ -3299,3 +3299,9 @@ msgstr "Remplaçant"
 #~ msgid "Führer/in"
 #~ msgstr "Conducteur/trice"
 
+
+msgid "Teilnehmerliste Tierschutz (CSV)"
+msgstr "Liste des participants (protection animale, CSV)"
+
+msgid "Teilnehmerliste mit Adresse/Nationalität und Mikrochip der Hunde – auf Verlangen dem Veterinäramt vorzuweisen (Tierschutzverordnung)."
+msgstr "Liste des participants avec adresse/nationalité et puce électronique des chiens – à présenter au service vétérinaire sur demande (ordonnance sur la protection des animaux)."
