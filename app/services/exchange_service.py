@@ -392,6 +392,12 @@ def import_result_export_zip(zip_bytes: bytes):
         if "cup_finals.json" in zip_file.namelist():
             _import_cup_finals(zip_file)
 
+        # BCCS-SM/SKBS-SM-Final-Sieger (Champions) → EventFinalist(source='champion'),
+        # Grundlage der Titelverteidiger-Automatik im Folgejahr. NACH _import_finalists,
+        # dessen Delete-all sonst die eben importierten Champions wieder entfernen würde.
+        if "champions.json" in zip_file.namelist() and event:
+            _import_champions(zip_file, event)
+
         if final and event:
             event.is_completed = True
 
@@ -421,6 +427,40 @@ def _import_finalists(zip_file, event):
             category=(f.get("category") or None) and f.get("category")[:20],
             division=(f.get("division") or None) and f.get("division")[:20],
             position=pos,
+        ))
+
+
+def _import_champions(zip_file, event):
+    """Liest champions.json (BCCS-SM/SKBS-SM-Final-Sieger der Software) und legt sie
+    als EventFinalist(source='champion') ab — Grundlage der Titelverteidiger-Automatik
+    im Folgejahr (carry_over_title_defenders_from_previous). Pendant zu _import_cup_finals
+    (HCS), aber fürs EventFinalist-Register statt CupFinalResult.
+
+    Ersetzt idempotent NUR die champion-Zeilen dieses Events; Quali-Finalisten
+    (source agility/jumping/nachruecker) und Titelverteidiger bleiben unberührt."""
+    payload = json.loads(zip_file.read("champions.json"))
+    champions = payload.get("champions") or []
+
+    EventFinalist.query.filter_by(
+        event_id=event.id, source="champion"
+    ).delete(synchronize_session=False)
+
+    max_pos = db.session.query(db.func.max(EventFinalist.position)).filter_by(
+        event_id=event.id
+    ).scalar() or 0
+    for c in champions:
+        max_pos += 1
+        db.session.add(EventFinalist(
+            event_id=event.id,
+            license=(c.get("license") or "")[:50],
+            dog_name=(c.get("dog_name") or "")[:120],
+            handler_name=(c.get("handler_name") or "")[:120],
+            source="champion",
+            from_class=None,
+            quali_rank=c.get("final_rank") or 1,
+            category=(c.get("category") or None) and c.get("category")[:20],
+            division=(c.get("division") or None) and c.get("division")[:20],
+            position=max_pos,
         ))
 
 
