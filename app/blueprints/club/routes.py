@@ -4170,6 +4170,51 @@ def event_live_json(event_id):
               _norm_key(_vals["category_code"]), _norm_key(_vals["class_level"]))
         _vals["top5"] = _top5_lookup.get(_k, [])
 
+    # ── AgilityEvents-Integration (agilityevents.ch spiegelt uns read-only) ──────
+    # registration_url: exakt die URL, die auch der öffentliche „Zur Anmeldung"-
+    # Button rendert (public/overview.html) — heute nur der externe Veranstalter-
+    # Link. None, wenn kein externer Anmeldelink gesetzt ist.
+    if event.registration_external and event.registration_url:
+        registration_url = event.registration_url
+        registration_label = _("Zur Anmeldung")
+    else:
+        registration_url = None
+        registration_label = None
+
+    # startlist_classes: alle Klassen mit (nicht stornierten) Anmeldungen, auch VOR
+    # der Auslosung (wo noch kein schedule existiert, aus dem AgilityEvents sonst
+    # die Startlisten-Links ableitet). has_startnumbers spiegelt die 3-stufige
+    # Logik aus public._collect_startlist_rows (StartNumber-Rücksync ODER bereits
+    # an Anmeldungen vergebene Portal-Nummern) → Beschriftung Meldeliste vs.
+    # Startliste.
+    _has_startnumbers = (
+        db.session.execute(
+            db.select(StartNumber.id).filter_by(event_id=event_id).limit(1)
+        ).first() is not None
+        or db.session.execute(
+            db.select(Registration.id).filter(
+                Registration.event_id == event_id,
+                Registration.status == RegistrationStatus.CONFIRMED,
+                Registration.start_number.isnot(None),
+            ).limit(1)
+        ).first() is not None
+    )
+    _reg_class_rows = db.session.execute(
+        db.select(Registration.category_code, Registration.class_level)
+        .filter(Registration.event_id == event_id,
+                Registration.status != RegistrationStatus.CANCELLED)
+        .distinct()
+    ).all()
+    _CAT_ORDER = {"Small": 0, "Medium": 1, "Intermediate": 2, "Large": 3}
+    startlist_classes = [
+        {"category_code": _cat, "class_level": _cls,
+         "has_startnumbers": _has_startnumbers}
+        for (_cat, _cls) in sorted(
+            {(c, l) for c, l in _reg_class_rows if c},
+            key=lambda ck: (_CAT_ORDER.get(ck[0], 99), ck[1] or 0),
+        )
+    ]
+
     return jsonify({
         "event_name":     event.name,
         "rings":          list(ring_state.values()),
@@ -4181,6 +4226,9 @@ def event_live_json(event_id):
         "final":          latest_import.final if latest_import else False,
         "schedule":       schedule_json,
         "pdfs":           pdfs_json,
+        "registration_url":   registration_url,
+        "registration_label": registration_label,
+        "startlist_classes":  startlist_classes,
     })
 
 
