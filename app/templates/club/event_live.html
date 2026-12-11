@@ -486,6 +486,8 @@ function fetchLive() {
       renderResults(data.result_classes, data.result_updated, data.final, data.pdfs);
       appendRankingSection(data.bccs_result_classes,
         '🐕 BCCS-SM Kombirangliste (nur Finalisten)', data.pdfs);
+      appendRankingSection(data.skbs_quali_classes,
+        '📋 SKBS-SM Qualifikation (alle Klassen)', data.pdfs);
       appendRankingSection(data.skbs_result_classes,
         '🏆 SKBS-SM Rangliste (nur Finalisten)', data.pdfs);
       appendFmbbSection(data.fmbb_runs);

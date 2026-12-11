@@ -147,6 +147,68 @@ def test_live_page_renders_for_skbs(app, tmp_path):
     assert "appendFmbbSection" in body  # neues JS ist drin
 
 
+def test_results_print_page_shows_skbs_and_fmbb(app, tmp_path):
+    """Die dauerhafte, login-freie Ranglisten-Seite (`club.event_results_print`)
+    zeigt SKBS-SM- (nur Finalisten) und FMBB-WM-Quali-Ranglisten genauso wie die
+    transiente Live-Seite — Wunsch Chris 05.12.2026 (bisher nur auf /live)."""
+    client = app.test_client()
+    ev = Event(name="SKBS-SM Druckseite", type="skbs_sm", status="closed",
+               is_published=True, external_id="skbs-print")
+    db.session.add(ev)
+    db.session.flush()
+    _mk_import_with_rows(ev, tmp_path, fmbb_payload=_FMBB_PAYLOAD)
+    for pos, (dog, hf) in enumerate([("Fay", "Anna Muster"), ("Loca", "Bea Beispiel")], start=1):
+        db.session.add(EventFinalist(event_id=ev.id, license=f"F{pos}", dog_name=dog,
+                                     handler_name=hf, source="agility", position=pos))
+    db.session.commit()
+
+    resp = client.get(f"/club/events/{ev.id}/results/print")
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+
+    # Haupt-Rangliste: alle 3, SKBS-Block: nur Finalisten.
+    assert "Rex" in body
+    skbs_section = body[body.index("SKBS-SM Rangliste"):]
+    assert "Fay" in skbs_section and "Loca" in skbs_section
+    assert "Rex" not in skbs_section
+
+    # FMBB-Rangliste aus fmbb.json.
+    assert "FMBB-WM-Quali Rangliste" in body
+    fmbb_section = body[body.index("FMBB-WM-Quali Rangliste"):]
+    assert "Fay" in fmbb_section
+    assert "Pat" in fmbb_section  # DIS-Team wird trotzdem gelistet
+
+    # Quali-Rangliste: ALLE Large-Starter (auch Rex, der kein Finalist ist).
+    assert "SKBS-SM Qualifikation" in body
+    quali_section = body[body.index("SKBS-SM Qualifikation"):body.index("SKBS-SM Rangliste")]
+    assert "Fay" in quali_section and "Loca" in quali_section and "Rex" in quali_section
+
+
+def test_skbs_quali_classes_only_large_category(app, tmp_path):
+    """`skbs_quali_classes` (live.json) zeigt NUR Kategorie Large — SKBS-SM ist
+    Large-only, der Tag läuft meist kombiniert mit anderen Kategorien, die nicht
+    in die SKBS-Quali-Anzeige gehören."""
+    client = app.test_client()
+    ev = Event(name="SKBS mit anderen Kategorien", type="skbs_sm", status="open",
+               is_published=True, external_id="skbs-mixed")
+    db.session.add(ev)
+    db.session.flush()
+    ri = _mk_import_with_rows(ev, tmp_path, fmbb_payload=None)
+    db.session.add(Result(
+        result_import_id=ri.id, event_id=ev.id,
+        ring="Ring 1", discipline="Agility", category_code="Medium", class_level=2,
+        run_no=1, registration_external_id="RMed1", start_no=10,
+        rank=1, time_s=20.0, faults=0, refusals=0, total_faults=0.0,
+        eliminated=False, status="V", dog_name="MedDog", handler_name="Medium Handler",
+    ))
+    db.session.commit()
+
+    data = client.get(f"/club/api/events/{ev.id}/live.json").get_json()
+    cats = {c["category_code"] for c in data["skbs_quali_classes"]}
+    assert cats == {"Large"}
+    assert "Medium" not in cats
+
+
 def test_import_extracts_fmbb_json(app):
     """import_result_export_zip legt fmbb.json neben dem ZIP ab (base_dir)."""
     import io, zipfile, os

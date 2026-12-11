@@ -1,5 +1,46 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-06 — 2027-Weisungen + SW-Guide + Newsletter (3 Portal-Deploys)
+Details Memory: `project_tkamo_weisungen_2027_adjustments`, `reference_sw_guide_compliance_matrix`,
+`reference_newsletter_doi`, `reference_agilityportal_deploy`.
+- [x] Portal-Crashes gesichtet: 8 offen → 0 (kein echter offener Bug, alle resolved markiert).
+- [x] **SW-Guide M-01** WKO-Bestätigung im Anmeldeprozess — DEPLOYED (`ad5a663`/Migration `wko001`).
+- [x] **SW-Guide M-03** Mikrochip-Pflicht (Erfassungspunkt, DB nullable) + Person Adresse/
+      Nationalität (IOC-Dropdown) — DEPLOYED (`c77ad5d`/Migration `m03001`).
+- [x] **Newsletter-Double-Opt-in** (Anfrage AdminPortal/Brevo) — DEPLOYED (`bc4c504`/Migration
+      `nl001` idempotent). End-to-End verifiziert (Sync→Brevo-Liste #4). Kette live.
+- [x] TKAMO-2027 #2 (Auf-/Abstieg = nur TKAMO, kein Code) + #4 (SCT-Rechenkern verifiziert konform).
+- [x] **TKAMO-2027 #1 Lizenzcheck gehört real aufs PORTAL (= M-04):** Portal-Lizenzcheck-CSV
+      (`club/routes_lizenzcheck.py`) exportiert bereits 8 Spalten inkl. HF-Mail
+      (`event_lizenzcheck_csv`/`club_lizenzcheck_multi_csv`) und überspringt FOREIGN + Oldies
+      (`_lizenzcheck_rows`, Oldie-Signal via `Dog.is_oldie` aus der oldie01-Migration — Blocker
+      aufgelöst). Live.
+- [ ] **SW-Guide M-10** Tierschutz-Teilnehmerliste (baut auf M-03). Offene Sub-Punkte: `HandlerForm`
+      (weitere Läufer) hat Adresse/Nationalität noch nicht; AOA-Import hat keine Adress-/Nat-Spalten
+      und erzwingt Chip nicht (mappt ihn nur).
+- [ ] **AgilitySoftware EXE-Build** mit den 2027-Fixes #1 (Lizenzcheck 8 Spalten, Working-Tree) + #3
+      (Export nur Agi/Jump + „keine Resultate"-Hinweis) — braucht Build+Swap (Freigabe Chris).
+- [ ] **Portal-Klasse „Gemischt"** für Open-/gemischte Läufe (Wunsch 06.12.) — Design offen
+      (`category`/`class_level` NOT NULL blockt heute). Memory `project_portal_mixed_class_open_runs`.
+- [x] SKBS-SM-Quali-Druckseite deployed (11.12.): event_results_print zeigt jetzt dieselben
+      SKBS-SM-Quali-/Finalisten- + FMBB-Ranglisten wie die Live-Seite (seit 04.12. live). Helper
+      `_finalist_result_classes`/`_fmbb_runs_for_import` aus event_live_json gezogen, von beiden
+      Routen genutzt; `skbs_quali_classes` neu (Large-only Quali). Tests
+      `test_public_sm_fmbb_live.py` (7, grün).
+
+## Session 2026-12-04 — Live-Ranglisten + PDF-Fixes DEPLOYED + Folge-ToDos
+Details Memory `reference_resultpdf_dedup_run_name` / `reference_portal_live_sm_fmbb_rankings`.
+- [x] Live-Seite zeigt SKBS-SM- + FMBB-Rangliste (`29ee59d`). ResultPDF-Dedup-Fix `run_name` (`5f9e5aa`).
+- [x] BCCS-Events 34/35: fehlende Lauf-PDFs + Kombiranglisten (`discipline="kombi"`) nachgeladen.
+- [ ] **Nach Abschluss von Event 37/38 (dieses WE):** die bei der Abschlussmeldung erzeugten
+      SKBS-/FMBB-PDFs erscheinen auf dem Portal → **code-d1 Bescheid geben**, damit sie
+      `refresh_portal.py --force` fuer die (finalen) Events laufen laesst (Webseite
+      agilityevents.xahizivi.myhostpoint.ch liest live.json `pdfs[]`; ihr Cron zieht finale Events nicht nach).
+- [ ] ENTSCHEIDUNG offen: HCS-/Cup-Gesamtwertung als per-Event-PDF bereitstellen? (heute nicht geliefert.)
+- [ ] OPTIONAL: eigenes `is_final_round`-Feld auf `ResultPDF` statt run_name-Heuristik — nur falls
+      die Webseite es strategisch braucht; code-d1 nutzt derzeit run_name (enthaelt „Final"), reicht.
+- [x] Event 18 (Halloween 30.10.) ohne AIS-Nummer = ABSICHT (Tunnellauf, nicht TKAMO-relevant) — nichts tun.
+
 ## Event-Wochenende 05./06.12.2026 (SKBS-SM + FMBB) — Prep (Stand 2026-12-01)
 Details: Memory `project_skbs_fmbb_dec5_6_2026_prep` / `reference_sm_quali_import_and_meldeliste`.
 - [x] SMQ-Import-Fix + Härtung (skbs_sm/is_fmbb/bccs_sm je Event-Typ, FMBB nur Kl.2/3,
@@ -13,8 +54,39 @@ Details: Memory `project_skbs_fmbb_dec5_6_2026_prep` / `reference_sm_quali_impor
       beim Resultat-Import (`runs.json` → replace, inkl. `is_final`) zurück ins Portal. Die
       SKBS-SM-Final-Berechnung läuft in der Software. Portal braucht KEINEN manuellen
       Final-Run; der Finale-Run spiegelt sich nach dem Event automatisch ins Portal.
-- [ ] Finale-Teilnehmerzahl per Art. 22b: bis ~15 (nicht 10 wie im Zeitplan). Schedule-Slot prüfen.
+- [x] Finale-Teilnehmerzahl per Art. 22b: bis ~15 (nicht 10 wie im Zeitplan). Konstanten!C26=15
+      bereits korrekt im Zeitplan hinterlegt.
 - [ ] (User) Richter auf Event 37 / im Zeitplan sind falsch — User korrigiert selbst.
+- [x] **Portal-Zeitplan (`schedule_blocks`) Teilnehmerzahl Klasse-3-Läufe korrigiert**:
+      `participant_count_override` Large/Kl.3 Agility+Jumping = 39 (Sa, Event 37, 28+11 FMBB-L2)
+      bzw. 44 (So, Event 38, 36+8 FMBB-L2) — vorher fehlte der FMBB-„weisser Hund"-Zuschlag.
+- [x] **Event-38-FMBB-Flags gesetzt** (21×, 8 Kl.2/13 Kl.3) — Sonntags-Export markiert FMBB
+      über `WM EO Angemeldet` statt `S SMQ AOA`, kein Importpfad dafür (bewusst, Einzelfall).
+      Backup `.claude/backups/event38_fmbb_before_20261201.tsv`.
+- [x] **Portal-Zeitplan-Reihenfolge an Veranstalter-Vorgabe angepasst** (Sa: 1J,2J,1A,2A,
+      Rang Kl.1+2,3A(+Belgier),3J(+Belgier),Rang Kl.3,Finale SM — So: 3J(+Belgier),3A(+Belgier),
+      Open Best of Day,2A,1A,2J,1J), verifiziert über echten Seitenaufruf. Backup
+      `.claude/backups/schedule_blocks_37_38_before_reorder_20261201.tsv`.
+- [x] **Neuer Zeitplan-Block „Open Best of Day"** auf Event 38 angelegt (category/class=NULL,
+      `participant_count_override`=70 = alle aktiven Anmeldungen).
+- [x] **AgilitySoftware: „Open Best of Day"-Feature gebaut** (Portal-EventRun-Modell kann
+      keinen kategorie-/klassenlosen Lauf abbilden — braucht zwingend NOT-NULL category+
+      class_level; Software-Fix daher dort): neue Route „Lauf nachträglich anlegen"
+      (`events_bp.add_run`) + Bulk-Hinzufügen aller Event-Teilnehmer ohne Kategorie/Klassen-
+      Filter (`action=add_all` in `manage_run_participants`) + Lauf-Löschen nur wenn leer.
+      Getestet (6 neue Pytest + echter EXE-Smoke-Test). **02.12. gebaut+geswappt+gestartet**
+      (SHA `7C88AA14…`, inkl. ZIP-Import-Warnhinweis), live in `dist\`, Port 5000 bestätigt.
+- [x] **Crash „Richter an Open Best of Day zuweisen" gefixt** (Portal `a700cf5`): gemischte
+      Lauf-Blöcke ohne Kategorie/Klasse versuchten einen EventRun anzulegen (category/
+      class_level dort NOT NULL) → IntegrityError. Fix: Richter landet jetzt direkt am Block
+      (wie beim Finale-Block). Regressionstest + Live-Verifikation gegen den echten Block
+      (621) erfolgreich, DB war durch den Crash nicht korrumpiert (sauberer Rollback).
+      Deployed, Portal HTTP 200.
+- [x] **Export/Import-Weg Portal↔Software getestet** (ZIP-Export Event 37+38 → Import
+      geprüft): „Event-Paket importieren" (ZIP) legt immer ein neues dupliziertes Event mit
+      undifferenzierten Läufen an — NICHT dafür nutzen. Richtiger Weg: „Teilnehmer
+      importieren" (CSV) auf dem bestehenden Event, funktioniert korrekt. Warnhinweis auf
+      `import_package.html` ergänzt. Details: `reference_zip_event_package_import_trap`.
 
 
 

@@ -3882,6 +3882,61 @@ def event_live(event_id):
                            has_ko_final=has_ko_final, has_finalists=has_finalists)
 
 
+def _finalist_result_classes(rows, finalists):
+    """Importierte `Result`-Zeilen auf `EventFinalist`-Teams gefiltert (Match über
+    (handler_name, dog_name)), gruppiert nach (ring, discipline, category, class) —
+    gemeinsame Basis für BCCS-SM/SKBS-SM-Ranglisten (live.json + results/print)."""
+    from itertools import groupby
+    if not finalists:
+        return []
+    finalist_pairs = {(f.handler_name or "", f.dog_name or "") for f in finalists}
+    filtered = [r for r in rows if (r.handler_name or "", r.dog_name or "") in finalist_pairs]
+    filtered.sort(key=_result_class_order_key)
+
+    def _ck(r):
+        return (r.ring or "", r.discipline or "", r.category_code or "", r.class_level or 0)
+
+    out = []
+    for key, grp in groupby(filtered, key=_ck):
+        ring, disc, cat, cls = key
+        out.append({
+            "ring": ring, "discipline": disc,
+            "category_code": cat, "class_level": cls,
+            "results": [
+                {
+                    "rank":         r.rank,
+                    "dog_name":     r.dog_name or "",
+                    "handler_name": r.handler_name or "",
+                    "start_no":     r.start_no,
+                    "time_s":       r.time_s,
+                    "faults":       r.faults,
+                    "refusals":     r.refusals,
+                    "status":       r.status or "",
+                    "eliminated":   r.eliminated,
+                }
+                for r in sorted(grp, key=_result_sort_key)
+            ],
+        })
+    return out
+
+
+def _fmbb_runs_for_import(latest_import):
+    """FMBB-WM-Quali-Tagesrangliste aus `fmbb.json` neben dem ZIP-Import (liegt dort,
+    weil die Wertung nicht aus den rohen `Result`-Zeilen ableitbar ist — s.
+    reference_portal_live_sm_fmbb_rankings). [] wenn kein Import/keine Datei."""
+    import os as _os
+    if not (latest_import and latest_import.zip_path):
+        return []
+    fmbb_path = _os.path.join(_os.path.dirname(latest_import.zip_path), "fmbb.json")
+    if not _os.path.exists(fmbb_path):
+        return []
+    try:
+        with open(fmbb_path, "r", encoding="utf-8") as fh:
+            return (_json.load(fh) or {}).get("runs") or []
+    except Exception:
+        return []
+
+
 @club_bp.get("/api/events/<int:event_id>/live.json")
 def event_live_json(event_id):
     """JSON-API für die öffentliche Live-Seite (polling)."""
@@ -3988,99 +4043,33 @@ def event_live_json(event_id):
     else:
         result_updated = None
 
-    # ── BCCS-SM Ranglisten (gefiltert nach Finalisten) ──────────────────────────
+    # ── BCCS-SM / SKBS-SM Ranglisten (gefiltert nach Finalisten) ────────────────
     bccs_result_classes = []
-    if event.type == "bccs_sm":
+    if event.type == "bccs_sm" and latest_import:
         from app.models import EventFinalist
         finalists = db.session.execute(
             db.select(EventFinalist).filter_by(event_id=event_id)
         ).scalars().all()
-        if finalists:
-            finalist_pairs = {
-                (f.handler_name or "", f.dog_name or "")
-                for f in finalists
-            }
-            bccs_rows = [
-                r for r in rows
-                if (r.handler_name or "", r.dog_name or "") in finalist_pairs
-            ] if latest_import else []
-            bccs_rows.sort(key=_result_class_order_key)
-            def _bccs_ck(r):
-                return (r.ring or "", r.discipline or "", r.category_code or "", r.class_level or 0)
-            for key, grp in groupby(bccs_rows, key=_bccs_ck):
-                ring, disc, cat, cls = key
-                bccs_result_classes.append({
-                    "ring": ring, "discipline": disc,
-                    "category_code": cat, "class_level": cls,
-                    "results": [
-                        {
-                            "rank":         r.rank,
-                            "dog_name":     r.dog_name or "",
-                            "handler_name": r.handler_name or "",
-                            "start_no":     r.start_no,
-                            "time_s":       r.time_s,
-                            "faults":       r.faults,
-                            "refusals":     r.refusals,
-                            "status":       r.status or "",
-                            "eliminated":   r.eliminated,
-                        }
-                        for r in sorted(grp, key=_result_sort_key)
-                    ],
-                })
+        bccs_result_classes = _finalist_result_classes(rows, finalists)
 
-    # ── SKBS-SM Rangliste (gefiltert nach Finalisten, analog BCCS-SM) ───────────
     skbs_result_classes = []
+    skbs_quali_classes = []
     if event.type == "skbs_sm" and latest_import:
         from app.models import EventFinalist
         skbs_finalists = db.session.execute(
             db.select(EventFinalist).filter_by(event_id=event_id)
         ).scalars().all()
-        if skbs_finalists:
-            skbs_pairs = {
-                (f.handler_name or "", f.dog_name or "")
-                for f in skbs_finalists
-            }
-            skbs_rows = [
-                r for r in rows
-                if (r.handler_name or "", r.dog_name or "") in skbs_pairs
-            ]
-            skbs_rows.sort(key=_result_class_order_key)
-            def _skbs_ck(r):
-                return (r.ring or "", r.discipline or "", r.category_code or "", r.class_level or 0)
-            for key, grp in groupby(skbs_rows, key=_skbs_ck):
-                ring, disc, cat, cls = key
-                skbs_result_classes.append({
-                    "ring": ring, "discipline": disc,
-                    "category_code": cat, "class_level": cls,
-                    "results": [
-                        {
-                            "rank":         r.rank,
-                            "dog_name":     r.dog_name or "",
-                            "handler_name": r.handler_name or "",
-                            "start_no":     r.start_no,
-                            "time_s":       r.time_s,
-                            "faults":       r.faults,
-                            "refusals":     r.refusals,
-                            "status":       r.status or "",
-                            "eliminated":   r.eliminated,
-                        }
-                        for r in sorted(grp, key=_result_sort_key)
-                    ],
-                })
+        skbs_result_classes = _finalist_result_classes(rows, skbs_finalists)
+        # SKBS-SM ist Kategorie-Large-only (skbs_sm_qualification.CATEGORY) — der Tag
+        # läuft meist kombiniert mit dem normalen Turnier (Small/Medium/Intermediate).
+        # Die Quali-Ranglisten ALLER Large-Starter (nicht nur Finalisten) stecken
+        # schon unsortiert in result_classes drin; hier nur die Large-Klassen
+        # herausfiltern, damit sie als eigener SKBS-Block erscheinen statt in den
+        # anderen Kategorien untergehen (Wunsch Chris 05.12.2026).
+        skbs_quali_classes = [c for c in result_classes if c["category_code"] == "Large"]
 
     # ── FMBB-WM-Quali Tagesrangliste (aus dem Import-Paket, fmbb.json) ──────────
-    # Eigene Wertung (Zeitfaktor × schnellster BSH), die die Software mitschickt —
-    # nicht aus den rohen Laufresultaten ableitbar. Datei liegt neben dem ZIP.
-    fmbb_runs = []
-    if event.allows_fmbb and latest_import and latest_import.zip_path:
-        import os as _os
-        _fmbb_path = _os.path.join(_os.path.dirname(latest_import.zip_path), "fmbb.json")
-        if _os.path.exists(_fmbb_path):
-            try:
-                with open(_fmbb_path, "r", encoding="utf-8") as _fh:
-                    fmbb_runs = (_j.load(_fh) or {}).get("runs") or []
-            except Exception:
-                fmbb_runs = []
+    fmbb_runs = _fmbb_runs_for_import(latest_import) if event.allows_fmbb else []
 
     # ── Zeitplan ──────────────────────────────────────────────────────────────
     from .schedule_utils import (compute_detailed_segments, parse_ring_start_times,
@@ -4221,6 +4210,7 @@ def event_live_json(event_id):
         "result_classes": result_classes,
         "bccs_result_classes": bccs_result_classes if event.type == "bccs_sm" else [],
         "skbs_result_classes": skbs_result_classes if event.type == "skbs_sm" else [],
+        "skbs_quali_classes": skbs_quali_classes,
         "fmbb_runs": fmbb_runs,
         "result_updated": result_updated,
         "final":          latest_import.final if latest_import else False,
@@ -4285,10 +4275,30 @@ def event_results_print(event_id):
     event_logo_url = url_for("club.event_logo_serve", event_id=event_id, logo_type="event_logo") if event.event_logo_filename else None
     club_logo_url  = url_for("club.event_logo_serve", event_id=event_id, logo_type="club_logo")  if event.club_logo_filename  else None
 
+    # SKBS-SM-/FMBB-WM-Quali-Sonderranglisten auch auf der dauerhaften, login-freien
+    # Ranglisten-Seite zeigen — bisher nur auf der transienten Live-Seite
+    # (event_live_json), Wunsch Chris 05.12.2026.
+    skbs_result_classes = []
+    skbs_quali_classes = []
+    if event.type == "skbs_sm":
+        from app.models import EventFinalist
+        skbs_finalists = db.session.execute(
+            db.select(EventFinalist).filter_by(event_id=event_id)
+        ).scalars().all()
+        skbs_result_classes = _finalist_result_classes(rows, skbs_finalists)
+        # Quali-Ranglisten ALLER Large-Starter (nicht nur Finalisten) — s. Kommentar
+        # in event_live_json, derselbe Grund (SKBS-SM ist Large-only, Tag läuft
+        # kombiniert mit anderen Kategorien).
+        skbs_quali_classes = [c for c in result_classes if c["category_code"] == "Large"]
+    fmbb_runs = _fmbb_runs_for_import(latest_import) if event.allows_fmbb else []
+
     return render_template(
         "club/event_results_print.html",
         event=event,
         result_classes=result_classes,
+        skbs_result_classes=skbs_result_classes,
+        skbs_quali_classes=skbs_quali_classes,
+        fmbb_runs=fmbb_runs,
         latest_import=latest_import,
         result_updated=result_updated,
         event_logo_url=event_logo_url,

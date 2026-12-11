@@ -192,6 +192,147 @@
 </div>
 {% endfor %}
 
+{% if skbs_quali_classes %}
+<h2 style="font-size:13pt; margin:1.6em 0 .6em; border-top:2px solid #000; padding-top:.6em;">
+  📋 {{ _('SKBS-SM Qualifikation (alle Klassen)') }}
+</h2>
+{% for cls in skbs_quali_classes %}
+<div class="result-class">
+  <div class="class-header">
+    <span>
+      {{ cls.ring }} ·
+      {{ cls.discipline | capitalize if cls.discipline else '?' }} ·
+      {{ cls.category_code }} {{ _('Kl.') }}{{ cls.class_level }}
+    </span>
+    <span style="font-weight:normal; font-size:9pt;">{{ cls.results | length }} {{ _('Starter') }}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="rank-col">{{ _('Pl.') }}</th>
+        <th>{{ _('Hund') }}</th>
+        <th>{{ _('Hundeführer') }}</th>
+        <th class="cent">{{ _('Nr.') }}</th>
+        <th class="num">{{ _('Zeit (s)') }}</th>
+        <th class="cent">{{ _('F') }}</th>
+        <th class="cent">{{ _('V') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in cls.results %}
+      {% set elim = r.eliminated or r.status in ('DIS','ABR','DNS') %}
+      <tr class="{% if elim %}eliminated{% endif %}">
+        <td class="rank-col">{% if r.rank %}{{ r.rank }}.{% else %}—{% endif %}</td>
+        <td>{{ r.dog_name or '—' }}</td>
+        <td>{{ r.handler_name or '' }}</td>
+        <td class="cent">{{ r.start_no or '—' }}</td>
+        <td class="num">
+          {% if r.time_s and not elim %}{{ "%.2f"|format(r.time_s) }}{% else %}—{% endif %}
+        </td>
+        <td class="cent">{% if r.faults is not none and not elim %}{{ r.faults }}{% else %}—{% endif %}</td>
+        <td class="cent">{% if r.refusals is not none and not elim %}{{ r.refusals }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endif %}
+
+{% if skbs_result_classes %}
+<h2 style="font-size:13pt; margin:1.6em 0 .6em; border-top:2px solid #000; padding-top:.6em;">
+  🏆 {{ _('SKBS-SM Rangliste (nur Finalisten)') }}
+</h2>
+{% for cls in skbs_result_classes %}
+<div class="result-class">
+  <div class="class-header">
+    <span>
+      {{ cls.ring }} ·
+      {{ cls.discipline | capitalize if cls.discipline else '?' }} ·
+      {{ cls.category_code }} {{ _('Kl.') }}{{ cls.class_level }}
+    </span>
+    <span style="font-weight:normal; font-size:9pt;">{{ cls.results | length }} {{ _('Starter') }}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="rank-col">{{ _('Pl.') }}</th>
+        <th>{{ _('Hund') }}</th>
+        <th>{{ _('Hundeführer') }}</th>
+        <th class="cent">{{ _('Nr.') }}</th>
+        <th class="num">{{ _('Zeit (s)') }}</th>
+        <th class="cent">{{ _('F') }}</th>
+        <th class="cent">{{ _('V') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in cls.results %}
+      {% set elim = r.eliminated or r.status in ('DIS','ABR','DNS') %}
+      <tr class="{% if elim %}eliminated{% endif %}">
+        <td class="rank-col">{% if r.rank %}{{ r.rank }}.{% else %}—{% endif %}</td>
+        <td>{{ r.dog_name or '—' }}</td>
+        <td>{{ r.handler_name or '' }}</td>
+        <td class="cent">{{ r.start_no or '—' }}</td>
+        <td class="num">
+          {% if r.time_s and not elim %}{{ "%.2f"|format(r.time_s) }}{% else %}—{% endif %}
+        </td>
+        <td class="cent">{% if r.faults is not none and not elim %}{{ r.faults }}{% else %}—{% endif %}</td>
+        <td class="cent">{% if r.refusals is not none and not elim %}{{ r.refusals }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endif %}
+
+{% if fmbb_runs %}
+<h2 style="font-size:13pt; margin:1.6em 0 .6em; border-top:2px solid #000; padding-top:.6em;">
+  🇧🇪 {{ _('FMBB-WM-Quali Rangliste') }}
+</h2>
+{% for run in fmbb_runs %}
+<div class="result-class">
+  <div class="class-header">
+    <span>
+      {{ run.laufart | capitalize if run.laufart else '?' }} ·
+      {{ run.kategorie }} {{ _('Kl.') }}{{ run.klasse }}{% if run.sct is not none %} · SCT {{ run.sct }}s{% endif %}
+    </span>
+    <span style="font-weight:normal; font-size:9pt;">{{ run.rankings | length }} {{ _('Starter') }}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="rank-col">{{ _('Pl.') }}</th>
+        <th>{{ _('Hund') }}</th>
+        <th>{{ _('Hundeführer') }}</th>
+        <th class="cent">{{ _('Kl.') }}</th>
+        <th class="num">{{ _('Zeit (s)') }}</th>
+        <th class="cent">{{ _('Fehler') }}</th>
+        <th class="cent">{{ _('Punkte') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in run.rankings %}
+      <tr class="{% if r.dis %}eliminated{% endif %}">
+        <td class="rank-col">{% if not r.dis and r.rang %}{{ r.rang }}.{% else %}—{% endif %}</td>
+        <td>{{ r.dog_name or '—' }}</td>
+        <td>{{ r.handler_name or '' }}</td>
+        <td class="cent">{{ r.klasse or '' }}</td>
+        <td class="num">
+          {% if not r.dis and r.zeit is not none %}{{ "%.2f"|format(r.zeit) }}{% else %}—{% endif %}
+        </td>
+        <td class="cent">
+          {% if r.dis %}DIS{% else %}{{ r.fehler_parcours or 0 }}{% if r.zeitfehler and r.zeitfehler > 0 %} +Z{% endif %}{% endif %}
+        </td>
+        <td class="cent">{% if not r.dis %}{{ r.points or 0 }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endif %}
+
 <div class="page-footer">
   <span>{{ event.name }}{% if event.pruefungsleiter %} · {{ _('Prüfungsleiter') }}: {{ event.pruefungsleiter }}{% endif %}</span>
   <span>{{ _('Stand') }}: {{ result_updated }} {{ _('Uhr') }}</span>
