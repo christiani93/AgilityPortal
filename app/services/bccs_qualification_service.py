@@ -535,3 +535,84 @@ def _auto_qualify_title_defenders(event: Event) -> None:
                 ))
 
     db.session.commit()
+
+
+def carry_over_title_defenders_from_previous(event: Event) -> int:
+    """Übernimmt die Vorjahres-Sieger als Titelverteidiger ins neue Event.
+
+    Beim Anlegen eines wiederkehrenden Turniers aus einer Vorlage werden die
+    `source='champion'`-Zeilen (= Sieger) des letzten FRÜHEREN Turniers derselben
+    Vorlage (`source_template_id`) als `source='title_defender'` ins neue Event
+    kopiert. Das ist das Pendant zum HCS-Cup-Mechanismus
+    (`cup_qualification.detect_title_defenders`), nur fürs EventFinalist-Register
+    nachgebaut — BCCS-/SKBS-SM haben kein Cup-Objekt, aber über die gemeinsame
+    Vorlage eine eindeutige Jahr-über-Jahr-Verknüpfung.
+
+    Die so angelegten TV werden beim Resultat-Import automatisch qualifiziert,
+    sobald sie in einem Quali-Lauf gestartet sind (`_auto_qualify_title_defenders`).
+
+    Idempotent: dedupliziert über (license, category, division); mehrfacher Aufruf
+    legt keine Doubletten an. Gibt die Anzahl neu übernommener TV zurück.
+    """
+    if not event.source_template_id or not event.starts_at:
+        return 0
+
+    # Letztes FRÜHERES Turnier derselben Vorlage, das Sieger (champions) hat.
+    prior_events = (
+        Event.query
+        .filter(Event.source_template_id == event.source_template_id,
+                Event.id != event.id)
+        .order_by(Event.starts_at.desc())
+        .all()
+    )
+    champions = []
+    for prev in prior_events:
+        if not prev.starts_at or prev.starts_at >= event.starts_at:
+            continue  # nur frühere Turniere (Vorjahr), keine gleichzeitigen/späteren
+        champions = (
+            EventFinalist.query
+            .filter_by(event_id=prev.id, source='champion')
+            .order_by(EventFinalist.position)
+            .all()
+        )
+        if champions:
+            break
+
+    if not champions:
+        return 0
+
+    existing_keys = {
+        (tv.license, tv.category, tv.division)
+        for tv in EventFinalist.query.filter_by(
+            event_id=event.id, source='title_defender'
+        ).all()
+    }
+    max_pos = db.session.query(db.func.max(EventFinalist.position)).filter_by(
+        event_id=event.id
+    ).scalar() or 0
+
+    added = 0
+    for champ in champions:
+        key = (champ.license, champ.category, champ.division)
+        if key in existing_keys:
+            continue
+        max_pos += 1
+        db.session.add(EventFinalist(
+            event_id=event.id,
+            license=champ.license,
+            dog_name=champ.dog_name,
+            handler_name=champ.handler_name,
+            source='title_defender',
+            from_class=None,
+            quali_rank=None,
+            category=champ.category,
+            division=champ.division,
+            position=max_pos,
+            imported_at=datetime.now(timezone.utc),
+        ))
+        existing_keys.add(key)
+        added += 1
+
+    if added:
+        db.session.commit()
+    return added

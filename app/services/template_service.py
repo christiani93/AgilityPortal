@@ -101,6 +101,23 @@ def create_event_from_template(tpl, form):
     db.session.commit()
     messages.append((f"Turnier «{event.name}» aus Vorlage erstellt (Status: Entwurf).", "success"))
 
+    # Vorjahres-Sieger derselben Vorlage automatisch als Titelverteidiger übernehmen
+    # (Pendant zum HCS-Cup-Mechanismus, fürs EventFinalist-Register). Fehlertolerant:
+    # das Event ist bereits committet, ein Fehler hier darf die Erstellung nicht kippen.
+    try:
+        from app.services.bccs_qualification_service import (
+            carry_over_title_defenders_from_previous,
+        )
+        n_tv = carry_over_title_defenders_from_previous(event)
+        if n_tv:
+            messages.append((
+                f"{n_tv} Titelverteidiger (Vorjahres-Sieger) automatisch übernommen.",
+                "info",
+            ))
+    except Exception as e:
+        db.session.rollback()
+        messages.append((f"Titelverteidiger-Übernahme übersprungen: {e}", "warning"))
+
     if form.get("do_website"):
         try:
             from app.services.website_sync import sync_to_website
