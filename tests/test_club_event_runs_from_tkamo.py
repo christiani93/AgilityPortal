@@ -50,7 +50,14 @@ def test_parse_run_types_single_discipline():
 
 def test_parse_run_types_defaults_to_both_when_unknown():
     assert parse_tkamo_run_types("") == ["agility", "jumping"]
+    # "Sonstiges Spiel" ist weder Agility/Jumping noch Open → Standard
     assert parse_tkamo_run_types("Sonstiges Spiel") == ["agility", "jumping"]
+
+
+def test_parse_run_types_open_is_a_normal_type():
+    # Open ist ein normaler kategoriegebundener Lauftyp (wie Agi/Jump)
+    assert parse_tkamo_run_types("Jumping, Agility, Open") == ["agility", "jumping", "open"]
+    assert parse_tkamo_run_types("Open") == ["open"]
 
 
 def test_runs_plan_cross_product():
@@ -64,6 +71,17 @@ def test_runs_plan_cross_product():
 
 def test_runs_plan_empty_without_categories():
     assert tkamo_runs_plan("", "Agility, Jumping") == []
+    assert tkamo_runs_plan("", "Open") == []
+
+
+def test_runs_plan_open_is_per_category_class():
+    """'Open' in den Wettbewerben → Open-Läufe PRO Kategorie/Klasse (wie Agi/Jump),
+    kein gemischter Einzel-Lauf."""
+    plan = tkamo_runs_plan("S1, M2", "Jumping, Agility, Open")
+    open_runs = [p for p in plan if p[0] == "open"]
+    assert set(open_runs) == {("open", "S", 1), ("open", "M", 2)}
+    # 2 Kat/Klasse × 3 Disziplinen = 6
+    assert len(plan) == 6
 
 
 # ── Route ────────────────────────────────────────────────────────────────────
@@ -105,6 +123,28 @@ def test_route_creates_full_agility_and_jumping_grid(app):
         assert {r.run_type for r in runs} == {"agility", "jumping"}
         assert {r.category for r in runs} == {"S", "M", "I", "L"}
         assert all(not r.is_final for r in runs)
+
+
+def test_route_creates_open_runs_per_category_when_open_discipline(app):
+    """Wettbewerbe 'Jumping, Agility, Open' (wie AIS 11731) → Open-Läufe PRO
+    Kategorie/Klasse, genau wie Agility/Jumping."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, admin_id = _seed_event(categories="L1, L2, L3",
+                                         disciplines="Jumping, Agility, Open")
+        client = app.test_client()
+        _login(client, admin_id)
+
+        client.post(f"/club/events/{event_id}/runs/from-tkamo", follow_redirects=True)
+        runs = db.session.execute(
+            db.select(M.EventRun).filter_by(event_id=event_id)
+        ).scalars().all()
+        # 3 Kat/Klasse × 3 Disziplinen (Agi/Jump/Open) = 9
+        assert len(runs) == 9
+        open_runs = [r for r in runs if r.run_type == "open"]
+        assert len(open_runs) == 3
+        assert {r.class_level for r in open_runs} == {1, 2, 3}
+        assert all(r.category == "L" for r in open_runs)
 
 
 def test_route_respects_discipline_subset(app):

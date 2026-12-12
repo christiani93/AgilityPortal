@@ -59,11 +59,17 @@ def parse_tkamo_categories(categories_str: str | None) -> list[tuple[str, int]]:
 
 
 def parse_tkamo_run_types(disciplines_str: str | None) -> list[str]:
-    """Leitet die anzulegenden Lauftypen (agility/jumping) aus "Wettbewerbe" ab.
+    """Leitet die Lauftypen (agility/jumping/open) aus "Wettbewerbe" ab.
 
-    Nur Agility und Jumping werden berücksichtigt ("Sonstiges Spiel"/Open bleibt
-    aussen vor — dafür gibt es den gemischten Open-Lauf separat). Ist der Freitext
-    leer oder nennt keine der beiden Disziplinen, werden beide angenommen.
+    Agility, Jumping und Open sind je ein normaler Lauf PRO Kategorie/Klasse (Open
+    läuft kategoriegebunden wie die anderen, nicht als Einzel-Mischlauf). Andere
+    Freitexte ("Sonstiges Spiel / Autre jeux") sind keine Wertungsläufe und werden
+    ignoriert. Nennt der Freitext keine der drei Disziplinen, werden Agility+Jumping
+    als Standard angenommen.
+
+    Hinweis: Ein "Best of Day"-/Gemischt-Lauf ist davon unabhängig und wird NICHT
+    automatisch erzeugt — er gehört eigenständig in die Turnierbeschreibung und wird
+    bei Bedarf manuell als gemischter Lauf angelegt ([[project_portal_mixed_class_open_runs]]).
     """
     text = (disciplines_str or "").lower()
     types = []
@@ -71,6 +77,8 @@ def parse_tkamo_run_types(disciplines_str: str | None) -> list[str]:
         types.append("agility")
     if "jumping" in text:
         types.append("jumping")
+    if "open" in text:
+        types.append("open")
     return types or ["agility", "jumping"]
 
 
@@ -78,8 +86,9 @@ def tkamo_runs_plan(categories_str: str | None,
                     disciplines_str: str | None) -> list[tuple[str, str, int]]:
     """Kreuzprodukt (run_type, category, class_level) aus TKAMO-Freitext.
 
-    Agility-Läufe vor Jumping-Läufen, innerhalb des Typs in Textreihenfolge der
-    Kategorien/Klassen. Leer, wenn keine Kategorien erkannt wurden.
+    Jede erkannte Disziplin (Agility/Jumping/Open) wird mit jeder Kategorie/Klasse
+    kombiniert — Reihenfolge der Disziplinen, dann Textreihenfolge der Kategorien.
+    Leer, wenn keine Kategorien erkannt wurden.
     """
     pairs = parse_tkamo_categories(categories_str)
     if not pairs:

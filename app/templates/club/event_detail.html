@@ -882,7 +882,7 @@
           {% if event.tkamo_disciplines %}<span class="text-muted">· {{ event.tkamo_disciplines }}</span>{% endif %}
         </div>
         <form method="post" action="{{ url_for('club.event_runs_from_tkamo', event_id=event.id) }}"
-              onsubmit="return confirm('{{ _('Agility- und Jumping-Läufe gemäss den TKAMO-Kategorien anlegen? Bestehende Läufe bleiben erhalten.') }}')">
+              onsubmit="return confirm('{{ _('Läufe gemäss den TKAMO-Daten anlegen (Agility, Jumping, ggf. Open)? Bestehende Läufe bleiben erhalten.') }}')">
           {{ run_form.hidden_tag() }}
           <button type="submit" class="btn btn-primary btn-sm">
             ✨ {{ _('Läufe aus TKAMO erstellen') }}

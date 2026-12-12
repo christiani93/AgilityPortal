@@ -3446,3 +3446,6 @@ msgstr "%(n)s épreuve(s) créée(s) depuis les données TKAMO."
 
 msgid "Keine Läufe angelegt."
 msgstr "Aucune épreuve créée."
+
+msgid "Läufe gemäss den TKAMO-Daten anlegen (Agility, Jumping, ggf. Open)? Bestehende Läufe bleiben erhalten."
+msgstr "Créer les épreuves selon les données TKAMO (Agility, Jumping, Open le cas échéant) ? Les épreuves existantes sont conservées."

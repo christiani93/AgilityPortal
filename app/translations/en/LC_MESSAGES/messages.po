@@ -3447,3 +3447,6 @@ msgstr "%(n)s run(s) created from TKAMO data."
 
 msgid "Keine Läufe angelegt."
 msgstr "No runs created."
+
+msgid "Läufe gemäss den TKAMO-Daten anlegen (Agility, Jumping, ggf. Open)? Bestehende Läufe bleiben erhalten."
+msgstr "Create runs according to the TKAMO data (Agility, Jumping, Open if applicable)? Existing runs are kept."
