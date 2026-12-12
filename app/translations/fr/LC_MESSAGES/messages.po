@@ -3368,3 +3368,63 @@ msgstr "Lié à la réservation #%(id)s."
 
 msgid "Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s"
 msgstr "Tournoi créé, mais le lien avec la réservation a échoué : %(err)s"
+
+msgid "Grunddaten inkl. AIS-Nummer"
+msgstr "Données de base incl. numéro AIS"
+
+msgid "Läufe erfassen"
+msgstr "Saisir les épreuves"
+
+msgid "Richterzuteilung pro Lauf"
+msgstr "Attribution des juges par épreuve"
+
+msgid "TKAMO-Daten / Detailtexte"
+msgstr "Données TKAMO / textes détaillés"
+
+msgid "Sonderwertung konfigurieren"
+msgstr "Configurer le classement spécial"
+
+msgid "Turnier vorbereiten"
+msgstr "Préparer le tournoi"
+
+msgid "Pflichtpunkt(e) offen"
+msgstr "point(s) obligatoire(s) ouvert(s)"
+
+msgid "Export-bereit"
+msgstr "Prêt à exporter"
+
+msgid "Pflicht"
+msgstr "Obligatoire"
+
+msgid "Keine Richter verfügbar — bitte im AdminPortal importieren."
+msgstr "Aucun juge disponible — veuillez importer dans l'AdminPortal."
+
+msgid "erledigt"
+msgstr "fait"
+
+msgid "übersprungen"
+msgstr "ignoré"
+
+msgid "überspringen"
+msgstr "ignorer"
+
+msgid "doch erfassen"
+msgstr "saisir quand même"
+
+msgid "Erst alle Pflichtpunkte erfüllen"
+msgstr "Complétez d'abord tous les points obligatoires"
+
+msgid "Für Software exportieren"
+msgstr "Exporter pour le logiciel"
+
+msgid "Export trotz fehlender Pflichtangaben erzwingen?"
+msgstr "Forcer l'export malgré des données obligatoires manquantes ?"
+
+msgid "Trotzdem exportieren (Override)"
+msgstr "Exporter quand même (override)"
+
+msgid "Export nicht möglich — es fehlen noch Pflichtangaben: %(items)s. Bitte zuerst die Turnier-Checkliste vervollständigen."
+msgstr "Export impossible — il manque encore des données obligatoires : %(items)s. Veuillez d'abord compléter la liste de préparation."
+
+msgid "Unbekannter oder nicht überspringbarer Checklisten-Schritt."
+msgstr "Étape de liste inconnue ou non ignorable."

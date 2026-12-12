@@ -326,7 +326,8 @@ def test_export_zip_reflects_assigned_startnumbers(app):
 
         client.post(f"/club/events/{event_id}/assign-startnumbers")
 
-        resp = client.get(f"/club/events/{event_id}/export.zip")
+        # ?force=1: testet den Startnummern-Payload, nicht das Vorbereiten-Gate.
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
         assert resp.status_code == 200
 
         with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:

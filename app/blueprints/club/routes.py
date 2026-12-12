@@ -859,13 +859,38 @@ def event_detail(event_id):
             res_scope.filter(Event.reservation_id.isnot(None))
             .order_by(Event.starts_at.desc(), Event.id.desc())
         ).scalars().all()
+    from app.services.event_checklist import (event_checklist,
+                                               event_export_blockers, judges_available)
+    checklist = event_checklist(event)
     return render_template("club/event_detail.html", event=event, run_form=run_form,
                            sorted_runs=sorted_runs, available_judges=available_judges,
                            registrations=registrations, cancelled_registrations=cancelled_registrations,
                            event_handlers=event_handlers, clubs=clubs,
                            body_md_preview=body_md_preview,
                            reservation_group=reservation_group,
-                           reservation_candidates=reservation_candidates)
+                           reservation_candidates=reservation_candidates,
+                           checklist=checklist,
+                           export_blockers=event_export_blockers(event),
+                           judges_available=judges_available())
+
+
+@club_bp.post("/events/<int:event_id>/checklist/toggle")
+@login_required
+def event_checklist_toggle(event_id):
+    """Optionalen Checklisten-Schritt als übersprungen / doch zu erfassen markieren.
+    PFLICHT-Schritte sind nicht überspringbar (set_step_skipped lehnt sie ab)."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    from app.services.event_checklist import set_step_skipped
+    key = (request.form.get("step") or "").strip()
+    skipped = bool(request.form.get("skipped", type=int))
+    if set_step_skipped(event, key, skipped):
+        db.session.commit()
+    else:
+        flash(_("Unbekannter oder nicht überspringbarer Checklisten-Schritt."), "warning")
+    return redirect(url_for("club.event_detail", event_id=event_id) + "#checklist")
 
 
 @club_bp.post("/events/<int:event_id>/judges/add")
@@ -3064,6 +3089,23 @@ def event_export_zip(event_id):
     if not event:
         abort(404)
 
+    # Hartes Export-Gate: alle PFLICHT-Punkte der Turnier-Checkliste müssen grün
+    # sein. Superadmin kann mit ?force=1 überschreiben (z.B. Turnier ohne AIS,
+    # Halloween-Tunnellauf). Gleiche Quelle wie die Checklisten-Badges.
+    from app.services.event_checklist import event_export_blockers
+    blockers = event_export_blockers(event)
+    if blockers and not request.args.get("force", type=int):
+        _labels = {
+            "grunddaten": _("Grunddaten inkl. AIS-Nummer"),
+            "laeufe": _("Läufe"),
+            "richter": _("Anwesende Richter"),
+            "zeitplan": _("Zeitplan"),
+        }
+        flash(_("Export nicht möglich — es fehlen noch Pflichtangaben: %(items)s. "
+                "Bitte zuerst die Turnier-Checkliste vervollständigen.",
+                items=", ".join(str(_labels[k]) for k in blockers)), "warning")
+        return redirect(url_for("club.event_detail", event_id=event.id))
+
     from .schedule_utils import parse_ring_start_times
 
     # ── Bestätigte Anmeldungen ────────────────────────────────────────────────
@@ -3359,6 +3401,20 @@ def event_export_zip(event_id):
 
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in (event.name or "event"))
     filename   = f"eventexport_{event_id}_{safe_name}.zip"
+
+    # Gate ist grün → dem AdminPortal melden, dass die Vorbereitung abgeschlossen
+    # ist (nur reservationsgebundene Turniere). Nicht kritisch: der Export darf
+    # daran NICHT scheitern.
+    if event.reservation_id:
+        try:
+            from app.services.reservation_sync import push_portal_prepared
+            ok, _msg = push_portal_prepared(event, True)
+            if not ok:
+                from flask import current_app
+                current_app.logger.info("portal_prepared-Push übersprungen: %s", _msg)
+        except Exception:
+            from flask import current_app
+            current_app.logger.warning("portal_prepared-Push fehlgeschlagen", exc_info=True)
 
     return Response(
         buf.getvalue(),

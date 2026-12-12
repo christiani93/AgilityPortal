@@ -262,9 +262,14 @@
 </div>
 {% endif %}
 
+{# ── Turnier-vorbereiten-Checkliste ───────────────────────────────────────── #}
+{% if checklist is defined %}
+  {% include "club/_event_checklist.html" %}
+{% endif %}
+
 {# ── TKAMO-Import ──────────────────────────────────────────────────────────── #}
 {% if event.ais_turniernummer %}
-<div class="card mb-4">
+<div class="card mb-4" id="tkamo-section">
   <div class="card-header d-flex justify-content-between align-items-center">
     <span>🔗 {{ _('TKAMO-Import') }}
       {% if event.tkamo_imported_at %}
@@ -721,7 +726,7 @@
 {% endif %}
 
 {# ── 1. ANWESENDE RICHTER ─────────────────────────────────────────────────── #}
-<div class="card mb-4">
+<div class="card mb-4" id="anwesende-richter">
   <div class="card-header d-flex justify-content-between align-items-center">
     <span>{{ _('Anwesende Richter') }}</span>
     <span class="badge bg-secondary">{{ event.event_judges | length }}</span>

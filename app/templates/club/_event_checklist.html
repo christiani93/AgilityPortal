@@ -1,0 +1,85 @@
+{# Turnier-vorbereiten-Checkliste. Erwartet: checklist, export_blockers,
+   judges_available, event. Status wird im Service abgeleitet (event_checklist). #}
+{% set STEP_LABELS = {
+  'grunddaten': _('Grunddaten inkl. AIS-Nummer'),
+  'laeufe': _('Läufe erfassen'),
+  'richter': _('Anwesende Richter'),
+  'zeitplan': _('Zeitplan'),
+  'richter_zuteilung': _('Richterzuteilung pro Lauf'),
+  'tkamo': _('TKAMO-Daten / Detailtexte'),
+  'sonderwertung': _('Sonderwertung konfigurieren'),
+} %}
+{% set STEP_LINKS = {
+  'grunddaten': url_for('club.event_edit', event_id=event.id),
+  'laeufe': '#add-run-panel',
+  'richter': '#anwesende-richter',
+  'zeitplan': url_for('club.event_schedule', event_id=event.id),
+  'richter_zuteilung': url_for('club.event_schedule', event_id=event.id),
+  'tkamo': '#tkamo-section',
+  'sonderwertung': url_for('club.event_edit', event_id=event.id),
+} %}
+
+<div class="card mb-4" id="checklist">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>✅ {{ _('Turnier vorbereiten') }}</span>
+    {% if export_blockers %}
+      <span class="badge bg-warning text-dark">{{ export_blockers | length }} {{ _('Pflichtpunkt(e) offen') }}</span>
+    {% else %}
+      <span class="badge bg-success">{{ _('Export-bereit') }}</span>
+    {% endif %}
+  </div>
+  <ul class="list-group list-group-flush">
+    {% for step in checklist %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <span>
+        {% if step.status == 'done' %}<span class="text-success me-1">✓</span>
+        {% elif step.status == 'skipped' %}<span class="text-muted me-1">⤬</span>
+        {% elif step.required %}<span class="text-warning me-1">●</span>
+        {% else %}<span class="text-muted me-1">○</span>{% endif %}
+        <a href="{{ STEP_LINKS[step.key] }}">{{ STEP_LABELS[step.key] }}</a>
+        {% if step.required %}<span class="badge bg-light text-dark border ms-1">{{ _('Pflicht') }}</span>
+        {% else %}<span class="badge bg-light text-muted border ms-1">{{ _('optional') }}</span>{% endif %}
+        {% if step.key == 'richter' and step.status != 'done' and not judges_available %}
+          <div class="text-muted small mt-1">⚠️ {{ _('Keine Richter verfügbar — bitte im AdminPortal importieren.') }}</div>
+        {% endif %}
+      </span>
+      <span class="d-flex align-items-center gap-2">
+        {% if step.status == 'done' %}<span class="badge bg-success">{{ _('erledigt') }}</span>
+        {% elif step.status == 'skipped' %}<span class="badge bg-secondary">{{ _('übersprungen') }}</span>
+        {% elif step.required %}<span class="badge bg-warning text-dark">{{ _('offen') }}</span>
+        {% else %}<span class="badge bg-light text-muted border">{{ _('offen') }}</span>{% endif %}
+
+        {% if not step.required and step.status == 'optional-open' %}
+        <form method="post" action="{{ url_for('club.event_checklist_toggle', event_id=event.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="step" value="{{ step.key }}">
+          <input type="hidden" name="skipped" value="1">
+          <button class="btn btn-sm btn-link text-muted p-0">{{ _('überspringen') }}</button>
+        </form>
+        {% elif not step.required and step.status == 'skipped' %}
+        <form method="post" action="{{ url_for('club.event_checklist_toggle', event_id=event.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="step" value="{{ step.key }}">
+          <input type="hidden" name="skipped" value="0">
+          <button class="btn btn-sm btn-link p-0">{{ _('doch erfassen') }}</button>
+        </form>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="card-body d-flex align-items-center gap-2">
+    {% if export_blockers %}
+      <button class="btn btn-sm btn-secondary" disabled title="{{ _('Erst alle Pflichtpunkte erfüllen') }}">⬇ {{ _('Für Software exportieren') }}</button>
+      {% if current_user.is_superadmin %}
+      <a class="btn btn-sm btn-outline-danger"
+         href="{{ url_for('club.event_export_zip', event_id=event.id, force=1) }}"
+         onclick="return confirm({{ _('Export trotz fehlender Pflichtangaben erzwingen?') | tojson }})">
+        {{ _('Trotzdem exportieren (Override)') }}
+      </a>
+      {% endif %}
+    {% else %}
+      <a class="btn btn-sm btn-primary" href="{{ url_for('club.event_export_zip', event_id=event.id) }}">⬇ {{ _('Für Software exportieren') }}</a>
+    {% endif %}
+  </div>
+</div>

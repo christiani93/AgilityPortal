@@ -77,7 +77,9 @@ def test_club_export_includes_breed_and_club_name(app):
         client = app.test_client()
         _login(client, admin_id)
 
-        resp = client.get(f"/club/events/{event_id}/export.zip")
+        # ?force=1: diese Tests prüfen den Export-PAYLOAD, nicht das Vorbereiten-
+        # Gate (das hat eigene Tests) → Gate per Superadmin-Override umgehen.
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
         assert resp.status_code == 200
 
         with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:
@@ -106,7 +108,9 @@ def test_club_export_includes_french_extra_fields(app):
         client = app.test_client()
         _login(client, admin_id)
 
-        resp = client.get(f"/club/events/{event_id}/export.zip")
+        # ?force=1: diese Tests prüfen den Export-PAYLOAD, nicht das Vorbereiten-
+        # Gate (das hat eigene Tests) → Gate per Superadmin-Override umgehen.
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
         assert resp.status_code == 200
 
         with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:
@@ -135,7 +139,9 @@ def test_club_export_mixed_run_emits_empty_strings(app):
         client = app.test_client()
         _login(client, admin_id)
 
-        resp = client.get(f"/club/events/{event_id}/export.zip")
+        # ?force=1: diese Tests prüfen den Export-PAYLOAD, nicht das Vorbereiten-
+        # Gate (das hat eigene Tests) → Gate per Superadmin-Override umgehen.
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
         assert resp.status_code == 200
 
         with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:
@@ -161,7 +167,9 @@ def test_club_export_includes_grossring_rings(app):
         client = app.test_client()
         _login(client, admin_id)
 
-        resp = client.get(f"/club/events/{event_id}/export.zip")
+        # ?force=1: diese Tests prüfen den Export-PAYLOAD, nicht das Vorbereiten-
+        # Gate (das hat eigene Tests) → Gate per Superadmin-Override umgehen.
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
         assert resp.status_code == 200
 
         with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:

@@ -150,6 +150,33 @@ def create_reservation(event, contact_name: str, contact_email: str,
         return False, f"Netzwerkfehler: {e}"
 
 
+def push_portal_prepared(event, prepared: bool = True) -> tuple[bool, str]:
+    """Meldet dem AdminPortal, dass der Veranstalter die Turnier-Vorbereitung
+    abgeschlossen hat (Checklisten-Pflichtpunkte grün bzw. erster erfolgreicher
+    Export). Setzt `reservation.portal_prepared` via PATCH — Gegenstück zur live
+    AdminPortal-Spalte (Vertrag s. Memory project_portal_event_prepare_wizard).
+
+    Nur sinnvoll, wenn das Turnier aus einer Reservation eröffnet wurde
+    (event.reservation_id). Schlägt der Call fehl, ist das nicht kritisch — der
+    Aufrufer (Export) darf dadurch NICHT scheitern.
+    """
+    if not event.reservation_id:
+        return False, "Keine Reservationsanfrage verknüpft."
+    url = _base_url()
+    if not url or not current_app.config.get("WEBSITE_API_TOKEN"):
+        return False, "WEBSITE_API_URL oder WEBSITE_API_TOKEN nicht konfiguriert."
+    try:
+        resp = requests.patch(
+            f"{url}/api/reservations/{event.reservation_id}",
+            json={"portal_prepared": bool(prepared)},
+            headers=_api_headers(), timeout=15,
+        )
+        resp.raise_for_status()
+        return True, ""
+    except requests.RequestException as e:
+        return False, f"Netzwerkfehler: {e}"
+
+
 def update_reservation(event) -> tuple[bool, str]:
     """
     Aktualisiert die verknüpfte Reservationsanfrage mit aktuellen Event-Daten.

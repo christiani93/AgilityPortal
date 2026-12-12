@@ -3369,3 +3369,63 @@ msgstr "Linked to reservation #%(id)s."
 
 msgid "Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s"
 msgstr "Tournament created, but reservation link failed: %(err)s"
+
+msgid "Grunddaten inkl. AIS-Nummer"
+msgstr "Basic data incl. AIS number"
+
+msgid "Läufe erfassen"
+msgstr "Add runs"
+
+msgid "Richterzuteilung pro Lauf"
+msgstr "Judge assignment per run"
+
+msgid "TKAMO-Daten / Detailtexte"
+msgstr "TKAMO data / detail texts"
+
+msgid "Sonderwertung konfigurieren"
+msgstr "Configure special ranking"
+
+msgid "Turnier vorbereiten"
+msgstr "Prepare tournament"
+
+msgid "Pflichtpunkt(e) offen"
+msgstr "mandatory item(s) open"
+
+msgid "Export-bereit"
+msgstr "Ready to export"
+
+msgid "Pflicht"
+msgstr "Required"
+
+msgid "Keine Richter verfügbar — bitte im AdminPortal importieren."
+msgstr "No judges available — please import in the AdminPortal."
+
+msgid "erledigt"
+msgstr "done"
+
+msgid "übersprungen"
+msgstr "skipped"
+
+msgid "überspringen"
+msgstr "skip"
+
+msgid "doch erfassen"
+msgstr "add after all"
+
+msgid "Erst alle Pflichtpunkte erfüllen"
+msgstr "Complete all mandatory items first"
+
+msgid "Für Software exportieren"
+msgstr "Export for software"
+
+msgid "Export trotz fehlender Pflichtangaben erzwingen?"
+msgstr "Force export despite missing mandatory data?"
+
+msgid "Trotzdem exportieren (Override)"
+msgstr "Export anyway (override)"
+
+msgid "Export nicht möglich — es fehlen noch Pflichtangaben: %(items)s. Bitte zuerst die Turnier-Checkliste vervollständigen."
+msgstr "Export not possible — mandatory data still missing: %(items)s. Please complete the tournament checklist first."
+
+msgid "Unbekannter oder nicht überspringbarer Checklisten-Schritt."
+msgstr "Unknown or non-skippable checklist step."

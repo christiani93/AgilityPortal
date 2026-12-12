@@ -438,6 +438,11 @@ class Event(db.Model):
     reservation_synced_at = db.Column(db.DateTime, nullable=True)
     results_submitted_at = db.Column(db.DateTime, nullable=True)
 
+    # Turnier-vorbereiten-Checkliste: JSON-Liste der vom Veranstalter bewusst
+    # ÜBERSPRUNGENEN optionalen Schritt-Keys. PFLICHT-Status wird live aus den
+    # Daten abgeleitet (nicht persistiert) — s. services/event_checklist.py.
+    checklist_skipped    = db.Column(db.Text, nullable=True)
+
     # Provenienz: aus welcher Vorlage wurde dieses Turnier erzeugt (für geteilte
     # Reservationen bei Mehrtages-Serien, siehe EventTemplate.reservation_shared)
     source_template_id = db.Column(db.Integer, db.ForeignKey("event_templates.id"), nullable=True)
