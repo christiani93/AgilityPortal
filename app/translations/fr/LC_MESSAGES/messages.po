@@ -3314,3 +3314,51 @@ msgstr "Mixte"
 
 msgid "Bitte mindestens eine Klasse wählen."
 msgstr "Veuillez sélectionner au moins une classe."
+
+msgid "Freigeschaltete Reservationen"
+msgstr "Réservations débloquées"
+
+msgid "noch keine"
+msgstr "aucun encore"
+
+msgid "Reservationen aus dem AdminPortal mit gewünschter Auswertungssoftware, bestätigter Offerte und abgeschlossener Vorbereitung. Hier eröffnest du das zugehörige Portal-Turnier."
+msgstr "Réservations de l'AdminPortal avec logiciel d'évaluation souhaité, offre confirmée et préparation terminée. Ouvrez ici le tournoi portail correspondant."
+
+msgid "Zurzeit sind keine Reservationen zum Eröffnen freigeschaltet."
+msgstr "Aucune réservation n'est actuellement débloquée pour l'ouverture."
+
+msgid "Bereit zum Eröffnen"
+msgstr "Prêt à ouvrir"
+
+msgid "AIS"
+msgstr "AIS"
+
+msgid "Aktion"
+msgstr "Action"
+
+msgid "ca."
+msgstr "env."
+
+msgid "Turnier eröffnen"
+msgstr "Ouvrir le tournoi"
+
+msgid "aus Vorlage"
+msgstr "depuis un modèle"
+
+msgid "Bereits eröffnet"
+msgstr "Déjà ouvert"
+
+msgid "Portal-Turnier"
+msgstr "Tournoi portail"
+
+msgid "Zum Turnier"
+msgstr "Vers le tournoi"
+
+msgid "freigeschaltete Reservation"
+msgstr "réservation débloquée"
+
+msgid "bereit zum Eröffnen eines Turniers."
+msgstr "prête à ouvrir un tournoi."
+
+msgid "Jetzt eröffnen"
+msgstr "Ouvrir maintenant"

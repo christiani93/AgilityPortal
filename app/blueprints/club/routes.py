@@ -81,6 +81,43 @@ def _events_for_club(club):
 
 
 # ---------------------------------------------------------------------------
+# AdminPortal-Reservationen: „bereit zum Eröffnen"
+# ---------------------------------------------------------------------------
+
+def _ready_to_open_reservations():
+    """Reservationen aus dem AdminPortal, die zum Eröffnen eines Portal-Turniers
+    freigeschaltet sind: Auswertungssoftware gewünscht + Offerte bestätigt +
+    Chris-Vorbereitung fertig (Vertrag mit AdminPortal, s. Memory
+    project_adminportal_software_integration_gate).
+
+    Gate: agility_option_auswertungssoftware=1 AND status='confirmed'
+          AND portal_ready=1 AND is_archived=0.
+    BEWUSST ohne AIS-Pflicht — die AIS wird erst beim Eröffnen im Portal erfasst.
+
+    Liest cross-schema aus dem shared MySQL (AdminPortal-Tabelle `reservation`).
+    Resilient: fehlt die Tabelle/Spalte (Dev/Test-SQLite ohne AdminPortal-
+    Schema), wird das wie „keine freigeschaltete Reservation" behandelt."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+    try:
+        rows = db.session.execute(text("""
+            SELECT id, customer_name, club, event_name, location,
+                   date_from, date_to, ais_turniernummer, ais_turniernummer_extra,
+                   portal_event_id, estimated_participants
+            FROM reservation
+            WHERE agility_option_auswertungssoftware = 1
+              AND status = 'confirmed'
+              AND portal_ready = 1
+              AND is_archived = 0
+            ORDER BY date_from ASC, id ASC
+        """)).mappings().all()
+        return [dict(r) for r in rows]
+    except SQLAlchemyError:
+        db.session.rollback()
+        return []
+
+
+# ---------------------------------------------------------------------------
 # Dashboard
 # ---------------------------------------------------------------------------
 
@@ -95,8 +132,12 @@ def dashboard():
         pending_count = db.session.execute(
             db.select(db.func.count()).select_from(PendingRequest).filter_by(status="pending")
         ).scalar()
+        # Freischaltbare AdminPortal-Reservationen, für die noch kein Turnier eröffnet ist.
+        ready_reservations = [r for r in _ready_to_open_reservations()
+                              if not r.get("portal_event_id")]
         return render_template("club/superadmin_dashboard.html", clubs=clubs, events=events,
-                               upcoming=upcoming, past=past, pending_count=pending_count)
+                               upcoming=upcoming, past=past, pending_count=pending_count,
+                               ready_reservation_count=len(ready_reservations))
 
     # Teilnehmer ohne Vereinszuordnung: offene Turniere + eigene Anmeldungen + vergangene Turniere
     if not current_user.club_id:
@@ -187,6 +228,22 @@ def admin_settings():
     )
     return render_template("club/admin_settings.html", keys=keys,
                            recent_live=recent_live, recent_imports=recent_imports)
+
+
+@club_bp.get("/reservations/ready")
+@login_required
+def reservation_ready_list():
+    """Superadmin-Seite: AdminPortal-Reservationen, die zum Eröffnen eines
+    Portal-Turniers freigeschaltet sind (Gate s. _ready_to_open_reservations).
+    Verlinkt pro Reservation auf das Neu-Turnier-Formular (AIS vorbefüllt) bzw.
+    das bereits eröffnete Event. Self-Service vorerst superadmin-only."""
+    if not current_user.is_superadmin:
+        abort(403)
+    reservations = _ready_to_open_reservations()
+    open_res = [r for r in reservations if not r.get("portal_event_id")]
+    opened_res = [r for r in reservations if r.get("portal_event_id")]
+    return render_template("club/reservation_ready_list.html",
+                           open_res=open_res, opened_res=opened_res)
 
 
 # Benutzerverwaltung — club_admin oder superadmin

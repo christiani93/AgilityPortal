@@ -44,6 +44,16 @@
 </div>
 {% endif %}
 
+{% if ready_reservation_count %}
+<div class="alert alert-success d-flex align-items-center gap-3 mb-4">
+  <span class="fs-4">🎫</span>
+  <div>
+    <strong>{{ ready_reservation_count }} {{ _('freigeschaltete Reservation') }}{{ 'en' if ready_reservation_count != 1 else '' }}</strong> {{ _('bereit zum Eröffnen eines Turniers.') }}
+    <a href="{{ url_for('club.reservation_ready_list') }}" class="alert-link ms-2">{{ _('Jetzt eröffnen') }} →</a>
+  </div>
+</div>
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-md-3">
     <div class="card text-center">

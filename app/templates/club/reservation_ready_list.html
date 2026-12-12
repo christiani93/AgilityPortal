@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Freigeschaltete Reservationen') }}{% endblock %}
+
+{% macro res_dates(r) %}
+  {% if r.date_from %}{{ r.date_from.strftime('%d.%m.%Y') }}{% else %}—{% endif %}
+  {% if r.date_to and r.date_to != r.date_from %}– {{ r.date_to.strftime('%d.%m.%Y') }}{% endif %}
+{% endmacro %}
+
+{% macro res_ais(r) %}
+  {% if r.ais_turniernummer %}{{ r.ais_turniernummer }}{% if r.ais_turniernummer_extra %}, {{ r.ais_turniernummer_extra }}{% endif %}
+  {% else %}<span class="text-muted">{{ _('noch keine') }}</span>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2>{{ _('Freigeschaltete Reservationen') }}</h2>
+  <a href="{{ url_for('club.dashboard') }}" class="btn btn-sm btn-outline-secondary">← {{ _('Übersicht') }}</a>
+</div>
+
+<p class="text-muted">
+  {{ _('Reservationen aus dem AdminPortal mit gewünschter Auswertungssoftware, bestätigter Offerte und abgeschlossener Vorbereitung. Hier eröffnest du das zugehörige Portal-Turnier.') }}
+</p>
+
+{% if not open_res and not opened_res %}
+<div class="alert alert-info">{{ _('Zurzeit sind keine Reservationen zum Eröffnen freigeschaltet.') }}</div>
+{% endif %}
+
+{% if open_res %}
+<div class="card mb-4">
+  <div class="card-header d-flex align-items-center gap-2">
+    <strong>{{ _('Bereit zum Eröffnen') }}</strong>
+    <span class="badge bg-success">{{ open_res | length }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{{ _('Turnier') }}</th>
+          <th>{{ _('Veranstalter') }}</th>
+          <th>{{ _('Datum') }}</th>
+          <th>{{ _('AIS') }}</th>
+          <th class="text-end">{{ _('Aktion') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in open_res %}
+        <tr>
+          <td>
+            {{ r.event_name }}
+            {% if r.location %}<div class="text-muted small">{{ r.location }}</div>{% endif %}
+          </td>
+          <td>
+            {{ r.club or r.customer_name or '—' }}
+            {% if r.estimated_participants %}<div class="text-muted small">{{ _('ca.') }} {{ r.estimated_participants }} {{ _('Teilnehmer') }}</div>{% endif %}
+          </td>
+          <td class="small">{{ res_dates(r) }}</td>
+          <td class="small">{{ res_ais(r) }}</td>
+          <td class="text-end">
+            {% if r.ais_turniernummer %}
+            <a href="{{ url_for('club.event_new', ais=r.ais_turniernummer) }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
+            {% else %}
+            <a href="{{ url_for('club.event_new') }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
+            {% endif %}
+            <a href="{{ url_for('club.template_list') }}" class="btn btn-sm btn-outline-secondary">{{ _('aus Vorlage') }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if opened_res %}
+<div class="card">
+  <div class="card-header"><strong>{{ _('Bereits eröffnet') }}</strong></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{{ _('Turnier') }}</th>
+          <th>{{ _('Veranstalter') }}</th>
+          <th>{{ _('Datum') }}</th>
+          <th>{{ _('AIS') }}</th>
+          <th class="text-end">{{ _('Portal-Turnier') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in opened_res %}
+        <tr>
+          <td>{{ r.event_name }}</td>
+          <td>{{ r.club or r.customer_name or '—' }}</td>
+          <td class="small">{{ res_dates(r) }}</td>
+          <td class="small">{{ res_ais(r) }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('club.event_detail', event_id=r.portal_event_id) }}" class="btn btn-sm btn-outline-primary">{{ _('Zum Turnier') }} →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
