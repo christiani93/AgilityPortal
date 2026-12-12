@@ -191,6 +191,7 @@ def _parse_text(html: str, url: str) -> dict:
         "Max. Teilnehmer", "Startgeld", "Anzahl Indoor-Ringe",
         "Anzahl Outdoor-Ringe", "Läufigkeit", "Kategorien und Klassen",
         "Wettbewerbe", "Richter", "Meldestelle", "Prüfungsleiter",
+        "Bemerkungen",
     ]
     for i, label in enumerate(LABELS):
         next_labels = LABELS[i + 1:i + 3]
@@ -268,6 +269,11 @@ def _map_rows(rows: dict[str, str], url: str) -> dict:
     # Richter
     if "Richter" in rows:
         result["richter"] = rows["Richter"]
+
+    # Bemerkungen (Freitext, z.B. Best-of-Day-Hinweis "3 Läufe für alle Best of
+    # Day im Open"). Nur speichern/anzeigen, nicht in Läufe übersetzt.
+    if "Bemerkungen" in rows:
+        result["bemerkungen"] = rows["Bemerkungen"].strip()
 
     # Meldestelle → E-Mail + Telefon
     if "Meldestelle" in rows:
@@ -380,6 +386,10 @@ def apply_to_event(event, data: dict) -> list[str]:
     if data.get("contact_email"):
         event.tkamo_contact_email = data["contact_email"]
         changes.append(f"Kontakt-E-Mail: {data['contact_email']}")
+
+    if data.get("bemerkungen"):
+        event.tkamo_bemerkungen = data["bemerkungen"]
+        changes.append(f"Bemerkungen: {data['bemerkungen']}")
 
     if data.get("pruefungsleiter_name") and not event.pruefungsleiter:
         event.pruefungsleiter = data["pruefungsleiter_name"]

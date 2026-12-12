@@ -309,6 +309,10 @@
       <dt class="col-sm-4 text-muted fw-normal">{{ _('Kontakt-E-Mail') }}</dt>
       <dd class="col-sm-8 mb-0"><a href="mailto:{{ event.tkamo_contact_email }}">{{ event.tkamo_contact_email }}</a></dd>
       {% endif %}
+      {% if event.tkamo_bemerkungen %}
+      <dt class="col-sm-4 text-muted fw-normal">{{ _('Bemerkungen') }}</dt>
+      <dd class="col-sm-8 mb-0" style="white-space:pre-line;">{{ event.tkamo_bemerkungen }}</dd>
+      {% endif %}
     </dl>
     {% else %}
     <p class="text-muted small mb-3">{{ _('Noch keine TKAMO-Daten geladen.') }}</p>

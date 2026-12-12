@@ -426,6 +426,7 @@ class Event(db.Model):
     tkamo_categories     = db.Column(db.Text, nullable=True)   # "S1,S2,S3,M1,..."
     tkamo_judges         = db.Column(db.Text, nullable=True)   # "Name1,Name2"
     tkamo_contact_email  = db.Column(db.String(255), nullable=True)
+    tkamo_bemerkungen    = db.Column(db.Text, nullable=True)   # Freitext "Bemerkungen" (z.B. Best-of-Day-Hinweis)
     tkamo_imported_at    = db.Column(db.DateTime, nullable=True)
 
     # Website-Sync
