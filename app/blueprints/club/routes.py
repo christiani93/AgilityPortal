@@ -734,7 +734,7 @@ def event_detail(event_id):
     # Läufe in Reihenfolge L→I→M→S sortieren
     sorted_runs = sorted(
         event.runs,
-        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level)
+        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
     # Alle verfügbaren Richter (für das Hinzufügen-Dropdown)
     present_judge_ids = {ej.judge_id for ej in event.event_judges}
@@ -1094,27 +1094,57 @@ def event_run_add(event_id):
         is_final = form.is_final.data
         added = 0
         skipped = 0
-        for class_level in form.class_level.data:
+        if form.category.data == "":
+            # Gemischter Lauf ("Open Best of Day"): EIN Lauf ohne feste
+            # Kategorie/Klasse (category=NULL, class_level=NULL). Die gewählten
+            # Klassen-Checkboxen werden hier bewusst ignoriert.
             existing = db.session.execute(
                 db.select(EventRun).filter_by(
                     event_id=event_id,
                     run_type=form.run_type.data,
-                    category=form.category.data,
-                    class_level=class_level,
+                    category=None,
+                    class_level=None,
                     is_final=is_final,
                 )
             ).scalar_one_or_none()
             if existing:
                 skipped += 1
-                continue
-            db.session.add(EventRun(
-                event_id=event_id,
-                run_type=form.run_type.data,
-                category=form.category.data,
-                class_level=class_level,
-                is_final=is_final,
-            ))
-            added += 1
+            else:
+                db.session.add(EventRun(
+                    event_id=event_id,
+                    run_type=form.run_type.data,
+                    category=None,
+                    class_level=None,
+                    is_final=is_final,
+                ))
+                added += 1
+        elif not form.class_level.data:
+            # Echte Kategorie, aber keine Klasse gewählt (class_level ist jetzt
+            # Optional im Formular) → zurück mit Hinweis.
+            flash(_("Bitte mindestens eine Klasse wählen."), "warning")
+            return redirect(url_for("club.event_detail", event_id=event_id))
+        else:
+            for class_level in form.class_level.data:
+                existing = db.session.execute(
+                    db.select(EventRun).filter_by(
+                        event_id=event_id,
+                        run_type=form.run_type.data,
+                        category=form.category.data,
+                        class_level=class_level,
+                        is_final=is_final,
+                    )
+                ).scalar_one_or_none()
+                if existing:
+                    skipped += 1
+                    continue
+                db.session.add(EventRun(
+                    event_id=event_id,
+                    run_type=form.run_type.data,
+                    category=form.category.data,
+                    class_level=class_level,
+                    is_final=is_final,
+                ))
+                added += 1
         db.session.commit()
         if added:
             flash(_("%(n)s Lauf/Läufe hinzugefügt.", n=added), "success")
@@ -1814,7 +1844,7 @@ def event_info(event_id):
     )
     sorted_runs = sorted(
         event.runs,
-        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level)
+        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
 
     return render_template("club/event_info.html",
@@ -2001,7 +2031,10 @@ def event_view(event_id):
         # (Kategorie des Hundes + gewählte Klasse). Ohne definierte Läufe wird
         # nicht blockiert, da manche Events die Läufe erst später erfassen.
         chosen_class = int(form.class_level.data)
-        offered = {(r.category, r.class_level) for r in event.runs}
+        # Gemischte Läufe (category/class_level NULL) definieren keine
+        # anmeldbare Kat./Klasse — sie dürfen normale Anmeldungen nicht blocken.
+        offered = {(r.category, r.class_level) for r in event.runs
+                   if r.category and r.class_level}
         if offered and (dog.category, chosen_class) not in offered:
             flash(_(
                 "Für dieses Turnier gibt es keinen Lauf in Kategorie %(cat)s "
@@ -2090,7 +2123,7 @@ def event_view(event_id):
             return redirect(url_for("club.event_view", event_id=event_id))
     sorted_runs = sorted(
         event.runs,
-        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level)
+        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
     return render_template("club/event_view.html", event=event, form=form,
                            dogs=dogs, dogs_data=dogs_data, my_registrations=my_registrations,
@@ -3192,9 +3225,11 @@ def event_export_zip(event_id):
     runs_out = []
     for r in event.runs:
         runs_out.append({
+            # Gemischter Lauf (category/class_level NULL) → leere Strings statt
+            # "None"/JSON-null, passend zum registrations.json-/Software-Schema.
             "discipline":    _export_discipline_label(r.run_type),
-            "category_code": EventRun.CATEGORY_LABELS.get(r.category, r.category),
-            "class_level":   str(r.class_level),
+            "category_code": EventRun.CATEGORY_LABELS.get(r.category, "") if r.category else "",
+            "class_level":   str(r.class_level) if r.class_level else "",
             "is_final":      bool(r.is_final),
         })
 
@@ -3498,11 +3533,16 @@ def event_schedule(event_id):
     scheduled_keys = {
         ((b.discipline or "").lower(), b.category_code, str(b.class_level)) for b in all_blocks
     }
+    # Gemischte Läufe (category/class_level NULL) erscheinen NICHT in der
+    # Planungsliste: sie werden bewusst nicht per EventRun-Button verknüpft
+    # (Schedule-Block-Verknüpfung unverändert, Mixed-Block via manuellem
+    # Workaround / Richter am Block — s. a700cf5).
     unscheduled_runs = sorted(
         [r for r in event.runs
-         if ((r.run_type or "").lower(), _CATEGORY_CODE_MAP.get(r.category, r.category), str(r.class_level))
+         if r.category and r.class_level
+         and ((r.run_type or "").lower(), _CATEGORY_CODE_MAP.get(r.category, r.category), str(r.class_level))
          not in scheduled_keys],
-        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level)
+        key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
 
     # Richter des Turniers für den Dropdown

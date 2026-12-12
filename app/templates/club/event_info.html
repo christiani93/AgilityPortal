@@ -194,8 +194,8 @@
         {% elif run.run_type == 'jumping' %}bg-success
         {% else %}bg-warning text-dark{% endif %}">
         {{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}
-        · {{ run.CATEGORY_LABELS.get(run.category, run.category) }}
-        · {{ _('Kl.') }} {{ run.class_level }}
+        {% if run.category %}· {{ run.CATEGORY_LABELS.get(run.category, run.category) }}
+        · {{ _('Kl.') }} {{ run.class_level }}{% else %}· {{ _('Gemischt') }}{% endif %}
       </span>
       {% endfor %}
     </div>

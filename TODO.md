@@ -1,5 +1,35 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-11 — Deploys + Entscheide (Details Memory MEMORY.md-Aktiv-Eintrag)
+Alle Portal-Commits LIVE: Lauf-Anlegen Mehrfach-Klassen+Final-Flag (`2a3b657`),
+live.json AgilityEvents-Felder (`e1105b1`), SKBS/FMBB-Druckseite (`dae3548`),
+Admin-TV-Seiten-Crashfix (`d328eab`), Startlisten-Per-Klasse-Link (`d6b3a9c`),
+Titelverteidiger-Carryover (`9b7b918`), champions.json-Import (`1b18d95`).
+- [x] **Self-Service-Anmeldung** — ENTSCHEID Chris 11.12.: **bleibt** superadmin-only
+      (keine Änderung; A/B/C nicht mehr vorschlagen).
+- [x] **#2 HCS-/Cup-Gesamtwertung-PDF** — DEPLOYED (`702ced8`). fpdf2-Querformat, Spalte je
+      Meeting+Total; Admin-Route `cups_admin.cup_standings_pdf` + Button + öffentliche Route
+      `public_cups.cup_standings_pdf` (nur bei Punktewertung, sonst 404). `app/services/cup_standings_pdf.py`.
+- [x] **SW-Guide M-10 Tierschutz-Teilnehmerliste** — DEPLOYED (`6a9881c` + fr/en-i18n `6d71662`).
+      CSV je Event `club.event_tierschutzliste_csv` (Person+Adresse+Nationalität+Chip, FOREIGN/Oldie
+      INKLUSIVE, nach Person gruppiert). Kein Migration (liest M-03-Spalten + `dogs.microchip`).
+      → **Portal/SW-Guide-SWG-M damit komplett** (offen nur M-02 ab 2028).
+- [x] **R-04 TKAMO-Zahlenformat** — Punkt + 2 Dezimalstellen, Null=`0.00`, Fehler/Verweigerung
+      ganzzahlig (Chris-Interpretation am System). AgilitySoftware Working-Tree (`routes_print.py`
+      tkamo_export) + 4 Tests → bündelt mit nächstem EXE-Build.
+- [~] **#1 Portal-Klasse „Gemischt"** — **Phase 1 (Portal) GEBAUT, committet, NICHT deployed**.
+      `event_runs.category`/`class_level` nullable (Migration `mixed01`, Head war `oldie01`);
+      Form „— Gemischt —"-Option + class_level Optional; Route `event_run_add` Gemischt-Zweig
+      (1 Lauf, category/class_level NULL); 4 Sort-Keys `or 0`; Anmelde-`offered`-Set ignoriert
+      Mixed; runs.json-Export leere Strings; Schedule-Liste blendet Mixed aus (Block-Workaround
+      unverändert); Templates „Gemischt"-Fallback + fr/en. 12 neue Tests grün. **OFFEN: Prod
+      `flask db upgrade` (mixed01) bei Chris rückversichern, dann Deploy.** Phase 2 (Software:
+      registrations.json Open-Merge) weiter offen. Memory `project_portal_mixed_class_open_runs`.
+- [ ] **#3 Champion-Automatik — Software-Hälfte** + **R-04**: beide im AgilitySoftware-Working-Tree,
+      Portal-Seite LIVE. Chris-Entscheid 11.12.: **bündeln statt separat swappen** (Build aus Spec
+      verifiziert baubar+smoke-ok, SHA `BE9C87A9…`; Test-EXE verworfen). Geht mit nächstem regulären
+      EXE-Build live. Memory `project_agilitysoftware_pending_next_build`.
+
 ## Session 2026-12-06 — 2027-Weisungen + SW-Guide + Newsletter (3 Portal-Deploys)
 Details Memory: `project_tkamo_weisungen_2027_adjustments`, `reference_sw_guide_compliance_matrix`,
 `reference_newsletter_doi`, `reference_agilityportal_deploy`.
@@ -15,11 +45,11 @@ Details Memory: `project_tkamo_weisungen_2027_adjustments`, `reference_sw_guide_
       (`event_lizenzcheck_csv`/`club_lizenzcheck_multi_csv`) und überspringt FOREIGN + Oldies
       (`_lizenzcheck_rows`, Oldie-Signal via `Dog.is_oldie` aus der oldie01-Migration — Blocker
       aufgelöst). Live.
-- [ ] **SW-Guide M-10** Tierschutz-Teilnehmerliste (baut auf M-03). Offene Sub-Punkte: `HandlerForm`
-      (weitere Läufer) hat Adresse/Nationalität noch nicht; AOA-Import hat keine Adress-/Nat-Spalten
-      und erzwingt Chip nicht (mappt ihn nur).
-- [ ] **AgilitySoftware EXE-Build** mit den 2027-Fixes #1 (Lizenzcheck 8 Spalten, Working-Tree) + #3
-      (Export nur Agi/Jump + „keine Resultate"-Hinweis) — braucht Build+Swap (Freigabe Chris).
+- [x] **SW-Guide M-10** Tierschutz-Teilnehmerliste — DEPLOYED 11.12. (`6a9881c`, s.o.). Offene
+      Minor-Sub-Punkte bleiben: `HandlerForm` (weitere Läufer) hat Adresse/Nationalität noch nicht;
+      AOA-Import hat keine Adress-/Nat-Spalten und erzwingt Chip nicht (mappt ihn nur).
+- [x] **AgilitySoftware EXE-Build** mit den 2027-Fixes #1 + #3 — erledigt via Build #9 (12-07, SHA
+      `D98833F8…`, live). Nächster Build bündelt R-04 + champions.json (s. Kopf-Abschnitt).
 - [ ] **Portal-Klasse „Gemischt"** für Open-/gemischte Läufe (Wunsch 06.12.) — Design offen
       (`category`/`class_level` NOT NULL blockt heute). Memory `project_portal_mixed_class_open_runs`.
 - [x] SKBS-SM-Quali-Druckseite deployed (11.12.): event_results_print zeigt jetzt dieselben
@@ -36,7 +66,7 @@ Details Memory `reference_resultpdf_dedup_run_name` / `reference_portal_live_sm_
       SKBS-/FMBB-PDFs erscheinen auf dem Portal → **code-d1 Bescheid geben**, damit sie
       `refresh_portal.py --force` fuer die (finalen) Events laufen laesst (Webseite
       agilityevents.xahizivi.myhostpoint.ch liest live.json `pdfs[]`; ihr Cron zieht finale Events nicht nach).
-- [ ] ENTSCHEIDUNG offen: HCS-/Cup-Gesamtwertung als per-Event-PDF bereitstellen? (heute nicht geliefert.)
+- [x] HCS-/Cup-Gesamtwertung als per-Event-PDF — gebaut+deployed 11.12. (`702ced8`, s. Kopf-Abschnitt #2).
 - [ ] OPTIONAL: eigenes `is_final_round`-Feld auf `ResultPDF` statt run_name-Heuristik — nur falls
       die Webseite es strategisch braucht; code-d1 nutzt derzeit run_name (enthaelt „Final"), reicht.
 - [x] Event 18 (Halloween 30.10.) ohne AIS-Nummer = ABSICHT (Tunnellauf, nicht TKAMO-relevant) — nichts tun.

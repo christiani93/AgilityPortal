@@ -106,6 +106,54 @@ def test_run_add_no_class_selected_is_rejected(app):
         assert len(runs) == 0
 
 
+def test_run_add_mixed_category_creates_single_nullable_run(app):
+    """Gemischter Lauf ("Open Best of Day"): leere Kategorie → EIN Lauf mit
+    category=NULL / class_level=NULL, unabhängig von angekreuzten Klassen."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, admin_id = _seed_event()
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.post(
+            f"/club/events/{event_id}/runs/add",
+            # Klassen angekreuzt, werden aber bei Gemischt ignoriert.
+            data={"run_type": "open", "category": "", "class_level": ["1", "2"]},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        runs = db.session.execute(
+            db.select(M.EventRun).filter_by(event_id=event_id)
+        ).scalars().all()
+        assert len(runs) == 1
+        assert runs[0].run_type == "open"
+        assert runs[0].category is None
+        assert runs[0].class_level is None
+
+
+def test_run_add_mixed_run_is_deduplicated(app):
+    """Ein zweiter Gemischt-Lauf gleichen Typs wird als Duplikat übersprungen."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, admin_id = _seed_event()
+        db.session.add(M.EventRun(event_id=event_id, run_type="open",
+                                  category=None, class_level=None))
+        db.session.commit()
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.post(
+            f"/club/events/{event_id}/runs/add",
+            data={"run_type": "open", "category": "", "class_level": []},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        runs = db.session.execute(
+            db.select(M.EventRun).filter_by(event_id=event_id)
+        ).scalars().all()
+        assert len(runs) == 1
+
+
 def test_run_add_final_flag_creates_final_run_alongside_regular(app):
     """Final-Lauf (Spezialturnier, z.B. SKBS-SM) ist vom regulären Lauf gleicher
     Kategorie/Klasse unabhängig (is_final gehört zum Unique-Key)."""

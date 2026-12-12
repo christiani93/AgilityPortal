@@ -10,7 +10,7 @@
   {% if run.run_type == 'agility' %}<span class="badge bg-primary me-1">Agi</span>
   {% elif run.run_type == 'jumping' %}<span class="badge bg-success me-1">Jump</span>
   {% else %}<span class="badge bg-warning text-dark me-1">{{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}</span>{% endif %}
-  {{ run.CATEGORY_LABELS.get(run.category, run.category) }} · {{ _('Kl.') }} {{ run.class_level }}
+  {% if run.category %}{{ run.CATEGORY_LABELS.get(run.category, run.category) }} · {{ _('Kl.') }} {{ run.class_level }}{% else %}{{ _('Gemischt') }}{% endif %}
 </div>
 {% endmacro %}
 
@@ -833,10 +833,10 @@
             {% elif run.run_type == 'jumping' %}<span class="badge bg-success">Jumping</span>
             {% else %}<span class="badge bg-warning text-dark">{{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}</span>{% endif %}
           </td>
-          <td>{{ run.CATEGORY_LABELS.get(run.category, run.category) }}
+          <td>{{ run.CATEGORY_LABELS.get(run.category, run.category) if run.category else _('Gemischt') }}
             {% if run.is_final %}<span class="badge bg-dark ms-1">{{ _('Final') }}</span>{% endif %}
           </td>
-          <td>{{ _('Klasse') }} {{ run.class_level }}</td>
+          <td>{% if run.class_level %}{{ _('Klasse') }} {{ run.class_level }}{% else %}—{% endif %}</td>
           <td class="text-muted small">{{ run.judge.full_name if run.judge else "—" }}</td>
           <td class="text-end">
             <form method="post"

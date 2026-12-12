@@ -606,8 +606,12 @@ class EventRun(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     event_id = db.Column(db.Integer, db.ForeignKey("events.id"), nullable=False)
     run_type = db.Column(db.String(20), nullable=False)   # agility / jumping / open
-    category = db.Column(db.String(5), nullable=False)    # S / M / I / L
-    class_level = db.Column(db.Integer, nullable=False)   # 1 / 2 / 3
+    # category / class_level sind NULL-bar für gemischte Läufe ("Open Best of
+    # Day"): ein einziger Lauf ohne feste Kategorie/Klasse. Der Unique-Constraint
+    # uq_event_run erlaubt bei NULL mehrere solche Läufe pro Event (NULLs sind
+    # distinkt) — für den Einzel-Mixed-Lauf akzeptabel.
+    category = db.Column(db.String(5), nullable=True)     # S / M / I / L  (NULL = gemischt)
+    class_level = db.Column(db.Integer, nullable=True)    # 1 / 2 / 3       (NULL = gemischt)
     is_final = db.Column(db.Boolean, nullable=False, default=False)
     judge_id = db.Column(db.Integer, db.ForeignKey("judges.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
@@ -632,6 +636,8 @@ class EventRun(db.Model):
     @property
     def label(self):
         type_label = self.RUN_TYPE_LABELS.get(self.run_type, self.run_type)
+        if self.category is None and self.class_level is None:
+            return f"{type_label} – Gemischt"
         cat_label = self.CATEGORY_LABELS.get(self.category, self.category)
         return f"{type_label} – {cat_label} – Klasse {self.class_level}"
 

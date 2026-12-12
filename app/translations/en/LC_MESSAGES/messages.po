@@ -3306,3 +3306,12 @@ msgstr "Participant list (animal welfare, CSV)"
 
 msgid "Teilnehmerliste mit Adresse/Nationalität und Mikrochip der Hunde – auf Verlangen dem Veterinäramt vorzuweisen (Tierschutzverordnung)."
 msgstr "Participant list with address/nationality and microchip of the dogs – to be presented to the veterinary office on request (Animal Welfare Ordinance)."
+
+msgid "— Gemischt (ohne Kat./Klasse) —"
+msgstr "— Mixed (no cat./class) —"
+
+msgid "Gemischt"
+msgstr "Mixed"
+
+msgid "Bitte mindestens eine Klasse wählen."
+msgstr "Please select at least one class."

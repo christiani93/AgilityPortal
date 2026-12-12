@@ -95,14 +95,19 @@ class EventRunForm(FlaskForm):
             ("I", _("Intermediate (I)")),
             ("M", _("Medium (M)")),
             ("S", _("Small (S)")),
+            # Gemischter Lauf ohne feste Kategorie/Klasse ("Open Best of Day").
+            # Leerer Wert → EventRun mit category=NULL, class_level=NULL.
+            ("", _("— Gemischt (ohne Kat./Klasse) —")),
         ],
     )
+    # class_level ist Optional, weil der Gemischt-Lauf keine Klasse hat. Bei einer
+    # echten Kategorie erzwingt die Route (event_run_add) mindestens eine Klasse.
     class_level = SelectMultipleField(
         _("Klasse(n)"),
         choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))],
         coerce=int,
         default=["1"],
-        validators=[DataRequired(message=_("Bitte mindestens eine Klasse wählen."))],
+        validators=[Optional()],
         widget=ListWidget(prefix_label=False),
         option_widget=CheckboxInput(),
     )

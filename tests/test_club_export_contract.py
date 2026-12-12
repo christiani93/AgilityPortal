@@ -122,6 +122,31 @@ def test_club_export_includes_french_extra_fields(app):
         assert handler["fr_regionale"] == "Rhône-Alpes"
 
 
+def test_club_export_mixed_run_emits_empty_strings(app):
+    """Gemischter Lauf (EventRun category/class_level NULL) MUSS in runs.json als
+    leere Strings erscheinen — nicht als "None"/null, sonst verschluckt sich der
+    Software-Import am Laufschlüssel."""
+    with app.app_context():
+        event_id, admin_id = _seed_event()
+        db.session.add(M.EventRun(event_id=event_id, run_type="open",
+                                  category=None, class_level=None))
+        db.session.commit()
+
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.get(f"/club/events/{event_id}/export.zip")
+        assert resp.status_code == 200
+
+        with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:
+            runs = json.loads(zf.read("runs.json"))["runs"]
+
+        mixed = [r for r in runs if r["discipline"] == "Open"]
+        assert mixed, "Gemischter Lauf fehlt in runs.json"
+        assert mixed[0]["category_code"] == ""
+        assert mixed[0]["class_level"] == ""
+
+
 def test_club_export_includes_grossring_rings(app):
     """Grossring-Markierung (2026-10-29) MUSS im schedule.json landen, normiert
     auf Ring-Nummern wie ring_start_times — sonst zeigt die Software die
