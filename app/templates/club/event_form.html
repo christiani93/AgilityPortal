@@ -15,6 +15,7 @@
   <div class="card-body">
     <form method="post">
       {{ form.hidden_tag() }}
+      {% if prefill_reservation_id %}<input type="hidden" name="reservation" value="{{ prefill_reservation_id }}">{% endif %}
 
       {% if is_superadmin %}
       <div class="mb-3">

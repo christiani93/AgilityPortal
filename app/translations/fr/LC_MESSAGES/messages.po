@@ -3362,3 +3362,9 @@ msgstr "prête à ouvrir un tournoi."
 
 msgid "Jetzt eröffnen"
 msgstr "Ouvrir maintenant"
+
+msgid "Mit Reservation #%(id)s verknüpft."
+msgstr "Lié à la réservation #%(id)s."
+
+msgid "Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s"
+msgstr "Tournoi créé, mais le lien avec la réservation a échoué : %(err)s"

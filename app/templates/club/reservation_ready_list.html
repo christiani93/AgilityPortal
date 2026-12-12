@@ -57,9 +57,9 @@
           <td class="small">{{ res_ais(r) }}</td>
           <td class="text-end">
             {% if r.ais_turniernummer %}
-            <a href="{{ url_for('club.event_new', ais=r.ais_turniernummer) }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
+            <a href="{{ url_for('club.event_new', ais=r.ais_turniernummer, reservation=r.id) }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
             {% else %}
-            <a href="{{ url_for('club.event_new') }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
+            <a href="{{ url_for('club.event_new', reservation=r.id) }}" class="btn btn-sm btn-primary">{{ _('Turnier eröffnen') }}</a>
             {% endif %}
             <a href="{{ url_for('club.template_list') }}" class="btn btn-sm btn-outline-secondary">{{ _('aus Vorlage') }}</a>
           </td>

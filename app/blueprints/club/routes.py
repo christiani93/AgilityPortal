@@ -552,6 +552,10 @@ def event_new():
     # Das Formular lädt die restlichen Felder dann automatisch per „Von TKAMO laden".
     if request.method == "GET" and request.args.get("ais", type=int):
         form.ais_turniernummer.data = request.args.get("ais", type=int)
+    # Eröffnung aus einer freigeschalteten AdminPortal-Reservation (Freischaltungs-
+    # Liste → ?reservation=…). ID als Hidden-Feld durch den POST tragen, damit das
+    # neue Event danach mit der Reservation verknüpft wird (portal_event_id-Rücklink).
+    reservation_id = request.values.get("reservation", type=int)
     if current_user.is_superadmin:
         _fill_club_choices(form)
     else:
@@ -565,7 +569,8 @@ def event_new():
                   ais=form.ais_turniernummer.data, name=conflict.name)
             )
             return render_template("club/event_form.html", form=form, event=None,
-                                   is_superadmin=current_user.is_superadmin)
+                                   is_superadmin=current_user.is_superadmin,
+                                   prefill_reservation_id=reservation_id)
         if current_user.is_superadmin:
             club_id = form.club_id.data if form.club_id.data != 0 else None
         else:
@@ -609,9 +614,23 @@ def event_new():
         db.session.add(event)
         db.session.commit()
         flash(_("Turnier «%(name)s» wurde erstellt.", name=event.name), "success")
+        # Rücklink zur freigeschalteten Reservation (setzt event.reservation_id
+        # + meldet portal_event_id ans AdminPortal). Nur Superadmin (die
+        # Freischaltungs-Liste ist superadmin-only). Scheitert die AdminPortal-
+        # Meldung, bleibt das Turnier bestehen, nur ohne Reservation-Link.
+        if reservation_id and current_user.is_superadmin:
+            from app.services.reservation_sync import link_existing_reservation
+            ok, msg = link_existing_reservation(event, reservation_id)
+            if ok:
+                db.session.commit()
+                flash(_("Mit Reservation #%(id)s verknüpft.", id=reservation_id), "success")
+            else:
+                db.session.rollback()
+                flash(_("Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s", err=msg), "warning")
         return redirect(url_for("club.event_detail", event_id=event.id))
     return render_template("club/event_form.html", form=form, event=None,
-                           is_superadmin=current_user.is_superadmin)
+                           is_superadmin=current_user.is_superadmin,
+                           prefill_reservation_id=reservation_id)
 
 
 def _existing_ais_numbers() -> set:

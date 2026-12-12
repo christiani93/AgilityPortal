@@ -3363,3 +3363,9 @@ msgstr "ready to open a tournament."
 
 msgid "Jetzt eröffnen"
 msgstr "Open now"
+
+msgid "Mit Reservation #%(id)s verknüpft."
+msgstr "Linked to reservation #%(id)s."
+
+msgid "Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s"
+msgstr "Tournament created, but reservation link failed: %(err)s"
