@@ -3429,3 +3429,21 @@ msgstr "Export not possible — mandatory data still missing: %(items)s. Please 
 
 msgid "Unbekannter oder nicht überspringbarer Checklisten-Schritt."
 msgstr "Unknown or non-skippable checklist step."
+
+msgid "Läufe aus TKAMO erstellen"
+msgstr "Create runs from TKAMO"
+
+msgid "Aus TKAMO-Import:"
+msgstr "From TKAMO import:"
+
+msgid "Agility- und Jumping-Läufe gemäss den TKAMO-Kategorien anlegen? Bestehende Läufe bleiben erhalten."
+msgstr "Create Agility and Jumping runs according to the TKAMO categories? Existing runs are kept."
+
+msgid "Keine Kategorien/Klassen aus dem TKAMO-Import erkannt. Lade zuerst die TKAMO-Daten."
+msgstr "No categories/classes recognised from the TKAMO import. Load the TKAMO data first."
+
+msgid "%(n)s Lauf/Läufe aus TKAMO-Daten angelegt."
+msgstr "%(n)s run(s) created from TKAMO data."
+
+msgid "Keine Läufe angelegt."
+msgstr "No runs created."

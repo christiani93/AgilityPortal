@@ -22,6 +22,72 @@ def tkamo_url_for(ais_number: int) -> str:
     return TKAMO_BASE.format(ais_number)
 
 
+# ── Läufe aus TKAMO-Freitext ableiten ─────────────────────────────────────────
+# Der TKAMO-Detail liefert "Kategorien und Klassen" als kompakte Liste
+#   "S1, S2, S3, M1, M2, M3, I1, I2, I3, L1, L2, L3"
+# und "Wettbewerbe" als Freitext ("Jumping, Agility, Sonstiges Spiel / Autre jeux").
+# Daraus lassen sich die anzulegenden Agility-/Jumping-Läufe direkt ableiten.
+
+# Lange Kategorienamen → EventRun.category-Kürzel (S/M/I/L).
+_CAT_LONG = {
+    "small": "S", "medium": "M", "intermediate": "I", "large": "L",
+}
+# Ein Token wie "S1", "Large 3" (optionaler Zwischenraum).
+_CAT_TOKEN_RE = re.compile(
+    r"(?i)\b(small|medium|intermediate|large|s|m|i|l)\s*([123])\b"
+)
+
+
+def parse_tkamo_categories(categories_str: str | None) -> list[tuple[str, int]]:
+    """Parst den "Kategorien und Klassen"-Freitext zu [(category, class_level), …].
+
+    Akzeptiert sowohl Kürzel ("S1") als auch Langform ("Large 3"). Reihenfolge wie
+    im Text, Duplikate entfernt. Unbekannte Tokens werden ignoriert.
+    """
+    if not categories_str:
+        return []
+    out: list[tuple[str, int]] = []
+    seen: set[tuple[str, int]] = set()
+    for m in _CAT_TOKEN_RE.finditer(categories_str):
+        raw_cat = m.group(1).lower()
+        cat = _CAT_LONG.get(raw_cat, raw_cat.upper())
+        pair = (cat, int(m.group(2)))
+        if pair not in seen:
+            seen.add(pair)
+            out.append(pair)
+    return out
+
+
+def parse_tkamo_run_types(disciplines_str: str | None) -> list[str]:
+    """Leitet die anzulegenden Lauftypen (agility/jumping) aus "Wettbewerbe" ab.
+
+    Nur Agility und Jumping werden berücksichtigt ("Sonstiges Spiel"/Open bleibt
+    aussen vor — dafür gibt es den gemischten Open-Lauf separat). Ist der Freitext
+    leer oder nennt keine der beiden Disziplinen, werden beide angenommen.
+    """
+    text = (disciplines_str or "").lower()
+    types = []
+    if "agility" in text:
+        types.append("agility")
+    if "jumping" in text:
+        types.append("jumping")
+    return types or ["agility", "jumping"]
+
+
+def tkamo_runs_plan(categories_str: str | None,
+                    disciplines_str: str | None) -> list[tuple[str, str, int]]:
+    """Kreuzprodukt (run_type, category, class_level) aus TKAMO-Freitext.
+
+    Agility-Läufe vor Jumping-Läufen, innerhalb des Typs in Textreihenfolge der
+    Kategorien/Klassen. Leer, wenn keine Kategorien erkannt wurden.
+    """
+    pairs = parse_tkamo_categories(categories_str)
+    if not pairs:
+        return []
+    run_types = parse_tkamo_run_types(disciplines_str)
+    return [(rt, cat, cls) for rt in run_types for (cat, cls) in pairs]
+
+
 def _parse_ch_date(date_str: str):
     """DD.MM.YYYY → date-Objekt oder None."""
     if not date_str:

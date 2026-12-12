@@ -1254,6 +1254,61 @@ def event_run_add(event_id):
     return redirect(url_for("club.event_detail", event_id=event_id))
 
 
+@club_bp.post("/events/<int:event_id>/runs/from-tkamo")
+@login_required
+def event_runs_from_tkamo(event_id):
+    """Legt Agility-/Jumping-Läufe gemäss den TKAMO-Importdaten an.
+
+    Kreuzprodukt aus den geladenen "Kategorien und Klassen" (z.B. S1…L3) und den
+    "Wettbewerben" (Agility/Jumping). Bereits vorhandene Läufe werden übersprungen
+    (dieselbe Dedup-Logik wie beim manuellen Hinzufügen).
+    """
+    from app.services.tkamo_importer import tkamo_runs_plan
+
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+
+    plan = tkamo_runs_plan(event.tkamo_categories, event.tkamo_disciplines)
+    if not plan:
+        flash(_("Keine Kategorien/Klassen aus dem TKAMO-Import erkannt. "
+                "Lade zuerst die TKAMO-Daten."), "warning")
+        return redirect(url_for("club.event_detail", event_id=event_id))
+
+    added = 0
+    skipped = 0
+    for run_type, category, class_level in plan:
+        existing = db.session.execute(
+            db.select(EventRun).filter_by(
+                event_id=event_id,
+                run_type=run_type,
+                category=category,
+                class_level=class_level,
+                is_final=False,
+            )
+        ).scalar_one_or_none()
+        if existing:
+            skipped += 1
+            continue
+        db.session.add(EventRun(
+            event_id=event_id,
+            run_type=run_type,
+            category=category,
+            class_level=class_level,
+            is_final=False,
+        ))
+        added += 1
+    db.session.commit()
+    if added:
+        flash(_("%(n)s Lauf/Läufe aus TKAMO-Daten angelegt.", n=added), "success")
+    if skipped:
+        flash(_("%(n)s Lauf/Läufe waren bereits vorhanden.", n=skipped), "warning")
+    if not added and not skipped:
+        flash(_("Keine Läufe angelegt."), "warning")
+    return redirect(url_for("club.event_detail", event_id=event_id))
+
+
 @club_bp.post("/events/<int:event_id>/runs/<int:run_id>/judge")
 @login_required
 def event_run_set_judge(event_id, run_id):

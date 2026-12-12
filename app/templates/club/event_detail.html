@@ -857,12 +857,39 @@
     </table>
   </div>
   {% else %}
-  <div class="card-body text-muted text-center py-4">{{ _('Noch keine Läufe vorbereitet.') }}</div>
+  <div class="card-body text-center py-4">
+    <p class="text-muted mb-2">{{ _('Noch keine Läufe vorbereitet.') }}</p>
+    {% if event.tkamo_categories %}
+    <form method="post" action="{{ url_for('club.event_runs_from_tkamo', event_id=event.id) }}" class="d-inline">
+      {{ run_form.hidden_tag() }}
+      <button type="submit" class="btn btn-primary btn-sm">
+        ✨ {{ _('Läufe aus TKAMO erstellen') }}
+      </button>
+    </form>
+    <p class="text-muted small mt-2 mb-0">{{ event.tkamo_categories }}</p>
+    {% endif %}
+  </div>
   {% endif %}
 
   {# Lauf hinzufügen (ausklappbar) #}
   <div class="collapse" id="add-run-panel">
     <div class="card-body border-top">
+      {% if event.tkamo_categories %}
+      <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+        <div class="small">
+          🏆 {{ _('Aus TKAMO-Import:') }}
+          <strong>{{ event.tkamo_categories }}</strong>
+          {% if event.tkamo_disciplines %}<span class="text-muted">· {{ event.tkamo_disciplines }}</span>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('club.event_runs_from_tkamo', event_id=event.id) }}"
+              onsubmit="return confirm('{{ _('Agility- und Jumping-Läufe gemäss den TKAMO-Kategorien anlegen? Bestehende Läufe bleiben erhalten.') }}')">
+          {{ run_form.hidden_tag() }}
+          <button type="submit" class="btn btn-primary btn-sm">
+            ✨ {{ _('Läufe aus TKAMO erstellen') }}
+          </button>
+        </form>
+      </div>
+      {% endif %}
       <form method="post" action="{{ url_for('club.event_run_add', event_id=event.id) }}"
             class="row g-2 align-items-end">
         {{ run_form.hidden_tag() }}
