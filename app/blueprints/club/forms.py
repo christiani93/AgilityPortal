@@ -75,6 +75,13 @@ class EventForm(FlaskForm):
     )
     # Nur für Superadmin befüllt — choices werden in der Route gesetzt
     club_id = SelectField(_("Verein"), coerce=int, validators=[Optional()])
+
+    # Sonderwertungen: Superadmin-only, via JavaScript versteckt wenn nicht Superadmin
+    # Werden als Checkboxen angezeigt, gespeichert als kommagetrennte Codes
+    evaluations = BooleanField(_("SKBS-Schweizermeisterschaft"), default=False)
+    evaluations_fmbb = BooleanField(_("FMBB-WM-Qualifikation"), default=False)
+    evaluations_bccs = BooleanField(_("BCCS-Schweizermeisterschaft"), default=False)
+
     submit = SubmitField(_("Speichern"))
 
 

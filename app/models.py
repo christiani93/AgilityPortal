@@ -492,6 +492,9 @@ class Event(db.Model):
     # E-Mail Zahlungsinfos (IBAN, Empfänger, Verwendungszweck etc.)
     payment_info = db.Column(db.Text, nullable=True)
 
+    # Sonderwertungen: kommagetrennte Codes (z.B. "skbs_sm,fmbb_quali,bccs_sm")
+    evaluations = db.Column(db.Text, nullable=True)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     organiser_club = db.relationship("Club", foreign_keys=[organiser_club_id])
@@ -536,13 +539,31 @@ class Event(db.Model):
                              "eo_quali", "wm_quali", "sao_quali", "jao_quali",
                              "fmbb_quali"}
 
+    def has_evaluation(self, code: str) -> bool:
+        """Prüft, ob diese Sonderwertung aktiviert ist.
+
+        code: 'skbs_sm', 'fmbb_quali', 'bccs_sm'
+
+        Mit Fallback auf ``type`` für Abwärtskompatibilität:
+        - ist `evaluations` gesetzt, prüfe darin
+        - sonst: `type == code` (für alte Events ohne explicit evaluations)
+        """
+        if self.evaluations:
+            codes = {c.strip() for c in self.evaluations.split(',')}
+            return code in codes
+        return self.type == code
+
     @property
     def allows_fmbb(self):
         """Event-Typen, bei denen pro Anmeldung ein FMBB-Quali-Marker sinnvoll ist.
 
-        Reine FMBB-Quali-Tage (``fmbb_quali``) UND SKBS-SM-Tage (``skbs_sm``), weil
-        FMBB-Qualiläufe laut Reglement Bestandteil der SKBS-Agility-SM sein können
-        (z.B. Münsingen Sa = SKBS-SM + FMBB-Quali auf denselben Läufen)."""
+        Neu: via `has_evaluation('fmbb_quali')` oder Fallback `type in {fmbb_quali, skbs_sm}`
+        für bestehende Events ohne explizite evaluations-Spalte.
+
+        Reine FMBB-Quali-Tage und Events mit FMBB-Quali-Wertung, weil
+        FMBB-Qualiläufe laut Reglement Bestandteil der SKBS-Agility-SM sein können."""
+        if self.evaluations:
+            return self.has_evaluation('fmbb_quali')
         return self.type in {"fmbb_quali", "skbs_sm"}
 
     @classmethod

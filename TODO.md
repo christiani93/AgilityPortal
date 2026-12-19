@@ -1,5 +1,44 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-12 (Teil 2) — TKAMO-Läufe-Generator + Sonderwertungen-Design
+Details Memory: `reference_tkamo_run_generation`, `project_event_evaluations_toggle`.
+- [x] **TKAMO-Läufe-Generator DEPLOYED** (`e37de8c`): Button „Läufe aus TKAMO erstellen"
+      (`event_runs_from_tkamo`), Kreuzprodukt Kategorien(`S1…L3`)×Disziplinen, dedupt.
+- [x] **Open-Fix DEPLOYED** (`7048907`): Open = normaler Lauf PRO Kat/Klasse (wie Agi/Jump);
+      Best-of-Day NIE auto-generiert (eigenständig in Beschreibung).
+- [x] **Bemerkungen-Feld DEPLOYED** (`f385ed5`, Migration `tkbem01`, `events.tkamo_bemerkungen`):
+      TKAMO-„Bemerkungen" mitgeladen + auf Event-Detailseite angezeigt (Freitext, nicht in Läufe).
+- [ ] **Sonderwertungen pro Event toggeln** (SKBS-SM/FMBB/BCCS einzeln ODER kombiniert): Design
+      steht (additive `events.evaluations`-Text-Spalte + Checkbox-Gruppe „Sonderwertungen" im
+      Turnier-Formular, Gating-Refactor von `event.type==` auf `has_evaluation()`, abwärtskompat
+      über `type`-Fallback). **Wartet auf Chris' Antwort zu 3 Fragen** (welche Wertungen initial;
+      wer darf setzen; „skbs_sm⇒FMBB"-Automatik weg oder als Default). Dann bauen+deployen.
+- [ ] Optional: „Sonstiges Spiel / Autre jeux" (TKAMO-Wettbewerb, z.B. AIS 12356) als Open-Läufe
+      interpretieren? Aktuell bewusst ignoriert (nur wörtliches „Open" erzeugt Open-Läufe).
+
+## Session 2026-12-12 — AgilitySoftware-Integration + Gemischt (4 Deploys live)
+Details Memory: `project_portal_mixed_class_open_runs`, `project_adminportal_software_integration_gate`,
+`project_portal_event_prepare_wizard`.
+- [x] **#1 „Gemischt" Phase 1 DEPLOYED** (`a288ff4`, Migration `mixed01`): `event_runs.category`/
+      `class_level` nullable; gemischte Läufe („Open Best of Day") eintragbar; NULL-safe überall.
+      OFFEN: **Phase 2** (AgilitySoftware materialisiert Open-Lauf aus `registrations.json`,
+      analog Tunnel-Merge — ein Open-Lauf über alles vs. pro Kategorie mit Chris klären; EXE-Build).
+- [x] **Freischaltungs-Liste DEPLOYED** (`055dfec`): `/club/reservations/ready` (superadmin) listet
+      AdminPortal-Reservationen (Gate `auswertungssoftware=1 AND confirmed AND portal_ready=1`),
+      verlinkt aufs Turnier-Eröffnen. Resilient (raw SQL cross-schema, shared MySQL).
+- [x] **Reservation-Rücklink DEPLOYED** (`41aa923`): Eröffnen aus Reservation setzt `event.reservation_id`
+      + PATCH `portal_event_id` ans AdminPortal (`link_existing_reservation`).
+- [x] **Turnier-vorbereiten-Checkliste DEPLOYED** (`54ae740`, Migration `chk01`): Checklisten-Karte
+      auf Event-Detailseite + hartes Export-Gate in `event_export_zip` (PFLICHT: Grunddaten+AIS/
+      Läufe/≥1 Richter/Zeitplan), `?force=1`-Superadmin-Override, `portal_prepared`-Rücklink ans
+      AdminPortal. Status abgeleitet (`app/services/event_checklist.py`), Spalte `events.checklist_skipped`.
+- [ ] **End-to-End-Durchstich an Reservation 66** (Test-Reservation im shared MySQL, bleibt offen):
+      Liste → eröffnen → Checkliste → Export-Gate → `portal_prepared`. Chris sieht Checkliste an;
+      Feinschliff (Reihenfolge/Pflicht-optional/Texte) nach seinem Feedback.
+- [ ] **Mini-Fix (optional):** `event_new` speichert `special_ruleset` beim Anlegen NICHT (nur
+      `event_edit`). „Turnier eröffnen" erzeugt immer ein normales Turnier. Persistieren oder
+      Dropdown beim Anlegen ausblenden — Chris entscheidet.
+
 ## Session 2026-12-11 — Deploys + Entscheide (Details Memory MEMORY.md-Aktiv-Eintrag)
 Alle Portal-Commits LIVE: Lauf-Anlegen Mehrfach-Klassen+Final-Flag (`2a3b657`),
 live.json AgilityEvents-Felder (`e1105b1`), SKBS/FMBB-Druckseite (`dae3548`),
@@ -17,14 +56,8 @@ Titelverteidiger-Carryover (`9b7b918`), champions.json-Import (`1b18d95`).
 - [x] **R-04 TKAMO-Zahlenformat** — Punkt + 2 Dezimalstellen, Null=`0.00`, Fehler/Verweigerung
       ganzzahlig (Chris-Interpretation am System). AgilitySoftware Working-Tree (`routes_print.py`
       tkamo_export) + 4 Tests → bündelt mit nächstem EXE-Build.
-- [~] **#1 Portal-Klasse „Gemischt"** — **Phase 1 (Portal) GEBAUT, committet, NICHT deployed**.
-      `event_runs.category`/`class_level` nullable (Migration `mixed01`, Head war `oldie01`);
-      Form „— Gemischt —"-Option + class_level Optional; Route `event_run_add` Gemischt-Zweig
-      (1 Lauf, category/class_level NULL); 4 Sort-Keys `or 0`; Anmelde-`offered`-Set ignoriert
-      Mixed; runs.json-Export leere Strings; Schedule-Liste blendet Mixed aus (Block-Workaround
-      unverändert); Templates „Gemischt"-Fallback + fr/en. 12 neue Tests grün. **OFFEN: Prod
-      `flask db upgrade` (mixed01) bei Chris rückversichern, dann Deploy.** Phase 2 (Software:
-      registrations.json Open-Merge) weiter offen. Memory `project_portal_mixed_class_open_runs`.
+- [x] **#1 Portal-Klasse „Gemischt"** — Phase 1 DEPLOYED 12.12. (`a288ff4`/`mixed01`), s.
+      Session-2026-12-12-Block oben. Phase 2 (Software) offen.
 - [ ] **#3 Champion-Automatik — Software-Hälfte** + **R-04**: beide im AgilitySoftware-Working-Tree,
       Portal-Seite LIVE. Chris-Entscheid 11.12.: **bündeln statt separat swappen** (Build aus Spec
       verifiziert baubar+smoke-ok, SHA `BE9C87A9…`; Test-EXE verworfen). Geht mit nächstem regulären

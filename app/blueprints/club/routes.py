@@ -1038,6 +1038,12 @@ def event_edit(event_id):
         form.registration_close_at.data = event.registration_close_at.date() if event.registration_close_at else None
         if current_user.is_superadmin:
             form.club_id.data = event.organiser_club_id or 0
+            # evaluations aus kommagetrennte Zeichenkette in Checkboxen laden
+            if event.evaluations:
+                evals = {e.strip() for e in event.evaluations.split(',')}
+                form.evaluations.data = 'skbs_sm' in evals
+                form.evaluations_fmbb.data = 'fmbb_quali' in evals
+                form.evaluations_bccs.data = 'bccs_sm' in evals
     if form.validate_on_submit():
         conflict = _ais_turniernummer_conflict(form.ais_turniernummer.data or None, exclude_event_id=event.id)
         if conflict:
@@ -1077,6 +1083,15 @@ def event_edit(event_id):
         event.special_ruleset = form.special_ruleset.data or None
         if current_user.is_superadmin:
             event.organiser_club_id = form.club_id.data if form.club_id.data != 0 else None
+            # evaluations aus Checkboxen in kommagetrennte Zeichenkette konvertieren
+            evals = []
+            if form.evaluations.data:
+                evals.append('skbs_sm')
+            if form.evaluations_fmbb.data:
+                evals.append('fmbb_quali')
+            if form.evaluations_bccs.data:
+                evals.append('bccs_sm')
+            event.evaluations = ','.join(evals) if evals else None
         db.session.commit()
         flash(_("Turnier gespeichert."), "success")
         return redirect(url_for("club.event_detail", event_id=event.id))
@@ -4272,7 +4287,7 @@ def event_live_json(event_id):
 
     # ── BCCS-SM / SKBS-SM Ranglisten (gefiltert nach Finalisten) ────────────────
     bccs_result_classes = []
-    if event.type == "bccs_sm" and latest_import:
+    if event.has_evaluation("bccs_sm") and latest_import:
         from app.models import EventFinalist
         finalists = db.session.execute(
             db.select(EventFinalist).filter_by(event_id=event_id)
@@ -4281,7 +4296,7 @@ def event_live_json(event_id):
 
     skbs_result_classes = []
     skbs_quali_classes = []
-    if event.type == "skbs_sm" and latest_import:
+    if event.has_evaluation("skbs_sm") and latest_import:
         from app.models import EventFinalist
         skbs_finalists = db.session.execute(
             db.select(EventFinalist).filter_by(event_id=event_id)
@@ -4435,8 +4450,8 @@ def event_live_json(event_id):
         "event_name":     event.name,
         "rings":          list(ring_state.values()),
         "result_classes": result_classes,
-        "bccs_result_classes": bccs_result_classes if event.type == "bccs_sm" else [],
-        "skbs_result_classes": skbs_result_classes if event.type == "skbs_sm" else [],
+        "bccs_result_classes": bccs_result_classes if event.has_evaluation("bccs_sm") else [],
+        "skbs_result_classes": skbs_result_classes if event.has_evaluation("skbs_sm") else [],
         "skbs_quali_classes": skbs_quali_classes,
         "fmbb_runs": fmbb_runs,
         "result_updated": result_updated,
@@ -4507,7 +4522,7 @@ def event_results_print(event_id):
     # (event_live_json), Wunsch Chris 05.12.2026.
     skbs_result_classes = []
     skbs_quali_classes = []
-    if event.type == "skbs_sm":
+    if event.has_evaluation("skbs_sm"):
         from app.models import EventFinalist
         skbs_finalists = db.session.execute(
             db.select(EventFinalist).filter_by(event_id=event_id)
@@ -4590,7 +4605,7 @@ def event_links(event_id):
         ],
     })
     # BCCS-SM: Separate Startliste nur mit BCCS-Teilnehmern
-    if event.type == "bccs_sm":
+    if event.has_evaluation("bccs_sm"):
         bccs_startlist_rows, _has_numbers = _collect_startlist_rows(event_id, only_bccs_sm=True)
         bccs_groups = _group_startlist_rows(
             bccs_startlist_rows, merge_classes=_event_merges_classes(event))
@@ -4616,11 +4631,11 @@ def event_links(event_id):
         _collect_meldeliste_rows, _MELDELISTE_KINDS,
     )
     _meldeliste_kinds_for_event = []
-    if event.type == "skbs_sm":
+    if event.has_evaluation("skbs_sm"):
         _meldeliste_kinds_for_event.append("sm")
     if event.allows_fmbb:
         _meldeliste_kinds_for_event.append("fmbb")
-    if event.type == "bccs_sm":
+    if event.has_evaluation("bccs_sm"):
         _meldeliste_kinds_for_event.append("bccs")
     for _kind in _meldeliste_kinds_for_event:
         _flag_attr, _title = _MELDELISTE_KINDS[_kind]

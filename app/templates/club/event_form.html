@@ -138,6 +138,27 @@
         </div>
       </div>
 
+      {% if is_superadmin %}
+      <div class="mb-3 p-3 border border-info rounded bg-info bg-opacity-10">
+        <div class="form-label fw-semibold">{{ _('Sonderwertungen') }}</div>
+        <div class="form-check">
+          {{ form.evaluations(class="form-check-input") }}
+          {{ form.evaluations.label(class="form-check-label") }}
+        </div>
+        <div class="form-check">
+          {{ form.evaluations_fmbb(class="form-check-input") }}
+          {{ form.evaluations_fmbb.label(class="form-check-label") }}
+        </div>
+        <div class="form-check">
+          {{ form.evaluations_bccs(class="form-check-input") }}
+          {{ form.evaluations_bccs.label(class="form-check-label") }}
+        </div>
+        <div class="form-text text-muted">
+          {{ _('Einzeln oder kombiniert aktivierbar. Bestimmt, welche Ranglisten live.json und die Software mitbekommen.') }}
+        </div>
+      </div>
+      {% endif %}
+
       <div class="mb-4 p-3 border border-warning rounded bg-warning bg-opacity-10">
         <div class="form-check">
           {{ form.is_test(class="form-check-input") }}
