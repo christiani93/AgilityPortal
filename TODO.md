@@ -8,11 +8,12 @@ Details Memory: `reference_tkamo_run_generation`, `project_event_evaluations_tog
       Best-of-Day NIE auto-generiert (eigenständig in Beschreibung).
 - [x] **Bemerkungen-Feld DEPLOYED** (`f385ed5`, Migration `tkbem01`, `events.tkamo_bemerkungen`):
       TKAMO-„Bemerkungen" mitgeladen + auf Event-Detailseite angezeigt (Freitext, nicht in Läufe).
-- [ ] **Sonderwertungen pro Event toggeln** (SKBS-SM/FMBB/BCCS einzeln ODER kombiniert): Design
-      steht (additive `events.evaluations`-Text-Spalte + Checkbox-Gruppe „Sonderwertungen" im
-      Turnier-Formular, Gating-Refactor von `event.type==` auf `has_evaluation()`, abwärtskompat
-      über `type`-Fallback). **Wartet auf Chris' Antwort zu 3 Fragen** (welche Wertungen initial;
-      wer darf setzen; „skbs_sm⇒FMBB"-Automatik weg oder als Default). Dann bauen+deployen.
+- [x] **Sonderwertungen pro Event toggeln PHASE 1 DEPLOYED** (`e85f1bc`, Migration `eval01`):
+      - Spalte `events.evaluations` (nullable Text, kommagetrennt)
+      - Checkbox-Gruppe im Event-Form (Superadmin-only): SKBS-SM, FMBB-Quali, BCCS-SM
+      - Methode `Event.has_evaluation(code)` mit Fallback auf `type` (Abwärtskompat)
+      - Gating-Refactor in event_live_json/results_print/shareable_links (~10 checks)
+      - Automatik „skbs_sm⇒FMBB" entfallen (muss explizit angekreuzt werden)
 - [ ] Optional: „Sonstiges Spiel / Autre jeux" (TKAMO-Wettbewerb, z.B. AIS 12356) als Open-Läufe
       interpretieren? Aktuell bewusst ignoriert (nur wörtliches „Open" erzeugt Open-Läufe).
 
