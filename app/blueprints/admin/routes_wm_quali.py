@@ -271,3 +271,37 @@ def wm_quali_export_csv(season):
     response.headers['Content-Disposition'] = f'attachment; filename=wm_quali_{season}.csv'
     response.headers['Content-Type'] = 'text/csv; charset=utf-8'
     return response
+
+
+# ============================================================================
+# Public Routes
+# ============================================================================
+
+public_wm_quali_bp = Blueprint('public_wm_quali', __name__)
+
+
+@public_wm_quali_bp.get("/wm-quali/<int:season>")
+def wm_quali_public_ranking(season):
+    """Public WMQ ranking display (once approved)."""
+    rankings = WmQualiRanking.query.filter_by(
+        season=season,
+        validation_status=WmQualiValidationStatus.APPROVED,
+        qualification_status=WmQualiStatus.QUALIFIED
+    ).order_by(WmQualiRanking.aggregate_rank).all()
+    
+    reserves = WmQualiRanking.query.filter_by(
+        season=season,
+        validation_status=WmQualiValidationStatus.APPROVED,
+        qualification_status=WmQualiStatus.RESERVE
+    ).order_by(WmQualiRanking.aggregate_rank).all()
+    
+    if not rankings and not reserves:
+        abort(404)
+    
+    return render_template(
+        'public/wm_quali_ranking.html',
+        season=season,
+        final_event=None,
+        rankings=rankings,
+        reserves=reserves,
+    )

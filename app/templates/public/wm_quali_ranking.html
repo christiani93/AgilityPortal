@@ -1,0 +1,94 @@
+{% extends "public/layout.html" %}
+
+{% block title %}WM-Qualifikation {{ season }} Ranking{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h1>WM-Qualifikation {{ season }}</h1>
+    <p class="lead">{{ final_event.name }}</p>
+
+    <!-- Qualified Teams -->
+    <div class="mt-5">
+        <h2 class="mb-4">Qualifizierte Teams (1–100)</h2>
+
+        {% for category in ['S', 'M', 'I', 'L'] %}
+            {% set category_teams = rankings|selectattr('category', 'equalto', category)|list %}
+            {% if category_teams %}
+            <div class="mb-5">
+                <h4>Kategorie {{ category }}</h4>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:60px">Rang</th>
+                                <th>Lizenz</th>
+                                <th>Hund</th>
+                                <th>Handler</th>
+                                <th style="text-align:right">Punkte</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ranking in category_teams %}
+                            <tr>
+                                <td><strong>{{ ranking.aggregate_rank }}</strong></td>
+                                <td><code>{{ ranking.team_license }}</code></td>
+                                <td>{{ ranking.dog_name or '—' }}</td>
+                                <td>{{ ranking.handler_name or '—' }}</td>
+                                <td style="text-align:right">{{ "%.2f"|format(ranking.total_points or 0) }} FP</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <!-- Reserves -->
+    {% if reserves %}
+    <div class="mt-5">
+        <h2 class="mb-4">Reserves (Nachrücker)</h2>
+
+        {% for category in ['S', 'M', 'I', 'L'] %}
+            {% set category_reserves = reserves|selectattr('category', 'equalto', category)|list %}
+            {% if category_reserves %}
+            <div class="mb-5">
+                <h4>Kategorie {{ category }}</h4>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:60px">Rang</th>
+                                <th>Lizenz</th>
+                                <th>Hund</th>
+                                <th>Handler</th>
+                                <th style="text-align:right">Punkte</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ranking in category_reserves %}
+                            <tr class="table-warning">
+                                <td><strong>{{ ranking.aggregate_rank }}</strong></td>
+                                <td><code>{{ ranking.team_license }}</code></td>
+                                <td>{{ ranking.dog_name or '—' }}</td>
+                                <td>{{ ranking.handler_name or '—' }}</td>
+                                <td style="text-align:right">{{ "%.2f"|format(ranking.total_points or 0) }} FP</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <hr class="mt-5">
+    <p class="text-muted text-sm">
+        <strong>Quelle:</strong> TKAMO WM-Qualifikation {{ season }} |
+        <strong>Reglement:</strong> <a href="https://www.tkamo.ch/de/agility/wm" target="_blank">TKAMO WMQ</a>
+    </p>
+</div>
+{% endblock %}

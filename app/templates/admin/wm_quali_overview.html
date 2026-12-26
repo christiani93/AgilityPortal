@@ -1,0 +1,50 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}WM-Qualifikation Admin{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1>WM-Qualifikation — Admin Dashboard</h1>
+
+    <div class="row mt-4">
+        {% for season in seasons %}
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">{{ season }}</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row">
+                        <dt class="col-6">Teams importiert:</dt>
+                        <dd class="col-6"><strong>{{ summary[season].total }}</strong></dd>
+
+                        <dt class="col-6">Qualifiziert:</dt>
+                        <dd class="col-6"><span class="badge bg-success">{{ summary[season].qualified }}</span></dd>
+
+                        <dt class="col-6">Reserves:</dt>
+                        <dd class="col-6"><span class="badge bg-info">{{ summary[season].reserves }}</span></dd>
+
+                        <dt class="col-6">Mit Problemen:</dt>
+                        <dd class="col-6"><span class="badge bg-warning">{{ summary[season].flagged }}</span></dd>
+
+                        <dt class="col-6">Freigegeben:</dt>
+                        <dd class="col-6"><span class="badge bg-success">{{ summary[season].approved }}</span></dd>
+                    </dl>
+                </div>
+                <div class="card-footer">
+                    <div class="btn-group w-100" role="group">
+                        <a href="{{ url_for('wm_quali_admin.wm_quali_import_form', season=season) }}" class="btn btn-sm btn-primary">↑ Import</a>
+                        <a href="{{ url_for('wm_quali_admin.wm_quali_team_list', season=season) }}" class="btn btn-sm btn-secondary">Review</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <hr class="mt-4">
+    <p class="text-muted text-sm">
+        <strong>Workflow:</strong> Import → Review (validate) → Approve (publish) → Public
+    </p>
+</div>
+{% endblock %}

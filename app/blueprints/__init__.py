@@ -8,7 +8,7 @@ from .admin.routes_templates import templates_admin_bp
 from .admin.routes_special_rulesets import special_rulesets_admin_bp
 from .admin.routes_aoa_import import aoa_import_bp
 from .admin.routes_reglement import reglement_admin_bp
-from .admin.routes_wm_quali import wm_quali_admin_bp
+from .admin.routes_wm_quali import wm_quali_admin_bp, public_wm_quali_bp
 from .api.routes_live import live_api_bp
 from .api.routes_results import results_api_bp
 from .public.routes_events import public_events_bp
@@ -34,6 +34,7 @@ def register_blueprints(app):
     app.register_blueprint(wm_quali_admin_bp)
     app.register_blueprint(live_api_bp)
     app.register_blueprint(results_api_bp)
+    app.register_blueprint(public_wm_quali_bp)
     app.register_blueprint(public_events_bp)
     app.register_blueprint(public_cups_bp)
     app.register_blueprint(newsletter_bp)
