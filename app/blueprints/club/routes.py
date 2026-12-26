@@ -71,10 +71,12 @@ def _events_for_club(club):
         )
     if not club:
         return []
+    from app.models import Organiser
     return (
         db.session.execute(
             db.select(Event)
-            .filter_by(organiser_club_id=club.id)
+            .join(Organiser, Event.organiser_id == Organiser.id, isouter=True)
+            .filter((Organiser.club_id == club.id) | (Event.organiser_club_id == club.id))
             .order_by(Event.starts_at.is_(None), Event.starts_at)
         ).scalars().all()
     )
@@ -381,7 +383,9 @@ def _assert_event_access(event):
         return
     if not current_user.club_id:
         abort(403)
-    if event.organiser_club_id != current_user.club_id:
+    # Check access via organiser (new model) or fall back to organiser_club_id (legacy)
+    organiser_club_id = event.organiser.club_id if event.organiser else event.organiser_club_id
+    if organiser_club_id != current_user.club_id:
         abort(403)
 
 
@@ -845,9 +849,14 @@ def event_detail(event_id):
     # Reservation-Gruppierung (Mehr-Turnier-Reservation)
     reservation_group = []          # andere Turniere, die dieselbe Reservation teilen
     reservation_candidates = []     # Turniere mit Reservation, denen man sich anhängen kann
+    from app.models import Organiser
     res_scope = db.select(Event).filter(Event.id != event.id)
     if not current_user.is_superadmin:
-        res_scope = res_scope.filter(Event.organiser_club_id == event.organiser_club_id)
+        # Match Events from same organiser (via new organiser_id or legacy organiser_club_id)
+        event_org_club = event.organiser.club_id if event.organiser else event.organiser_club_id
+        res_scope = res_scope.join(Organiser, Event.organiser_id == Organiser.id, isouter=True).filter(
+            (Organiser.club_id == event_org_club) | (Event.organiser_club_id == event_org_club)
+        )
     if event.reservation_id:
         reservation_group = db.session.execute(
             res_scope.filter(Event.reservation_id == event.reservation_id)
@@ -1082,7 +1091,17 @@ def event_edit(event_id):
         event.is_published = not form.is_test.data
         event.special_ruleset = form.special_ruleset.data or None
         if current_user.is_superadmin:
-            event.organiser_club_id = form.club_id.data if form.club_id.data != 0 else None
+            if form.club_id.data != 0:
+                # Find default organiser for selected club and link event
+                from app.models import Organiser
+                organiser = Organiser.query.filter_by(
+                    club_id=form.club_id.data, slug='default', is_active=True
+                ).first()
+                event.organiser_id = organiser.id if organiser else None
+                event.organiser_club_id = form.club_id.data  # Backward-compat
+            else:
+                event.organiser_id = None
+                event.organiser_club_id = None
             # evaluations aus Checkboxen in kommagetrennte Zeichenkette konvertieren
             evals = []
             if form.evaluations.data:
