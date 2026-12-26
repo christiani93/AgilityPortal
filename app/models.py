@@ -93,9 +93,44 @@ class Club(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     users = db.relationship("User", back_populates="club")
+    organisers = db.relationship("Organiser", back_populates="club", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Club {self.vereinsnummer} {self.name}>"
+
+
+# ---------------------------------------------------------------------------
+# Veranstalter (Organiser)
+# ---------------------------------------------------------------------------
+
+class Organiser(db.Model):
+    """
+    Veranstalter: ein Team/eine Sektion innerhalb eines Vereins (Club).
+    Ein Club kann mehrere unabhängige Veranstalter haben (z.B. Aarentaler: Summits + Swissdog Arena).
+    Jeder Veranstalter kann separate Bexio-Kundennummer haben (für Rechnungen).
+    """
+    __tablename__ = "organisers"
+    __table_args__ = (
+        db.UniqueConstraint("club_id", "slug", name="uq_organiser_club_slug"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    club_id = db.Column(db.Integer, db.ForeignKey("clubs.id"), nullable=False)
+    name = db.Column(db.String(255), nullable=False)  # z.B. "Summits", "Swissdog Arena"
+    slug = db.Column(db.String(100), nullable=False)  # URL-safe identifier
+    bexio_customer_id = db.Column(db.Integer, nullable=True)  # Bexio-Kundennummer für Rechnungen
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    club = db.relationship("Club", back_populates="organisers")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    events = db.relationship("Event", back_populates="organiser", foreign_keys="Event.organiser_id")
+    event_templates = db.relationship("EventTemplate", back_populates="organiser", foreign_keys="EventTemplate.organiser_id")
+
+    def __repr__(self):
+        return f"<Organiser {self.id} {self.name} (Club {self.club_id})>"
 
 
 # ---------------------------------------------------------------------------
@@ -404,6 +439,7 @@ class Event(db.Model):
     special_ruleset = db.Column(db.String(50), nullable=True)
     status = db.Column(db.String(20), default="draft", nullable=False)
     organiser_club_id = db.Column(db.Integer, db.ForeignKey("clubs.id"), nullable=True)
+    organiser_id = db.Column(db.Integer, db.ForeignKey("organisers.id"), nullable=True)
     pruefungsleiter = db.Column(db.String(255), nullable=True)
     allows_bitches_in_season = db.Column(db.Boolean, default=False, nullable=False)
     bitches_in_season_start_last = db.Column(db.Boolean, default=False, nullable=False)
@@ -498,6 +534,7 @@ class Event(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     organiser_club = db.relationship("Club", foreign_keys=[organiser_club_id])
+    organiser = db.relationship("Organiser", foreign_keys=[organiser_id], back_populates="events")
     event_judges = db.relationship(
         "EventJudge",
         back_populates="event",
@@ -588,6 +625,20 @@ class Event(db.Model):
         if not allowed:
             return True
         return club_id in allowed
+
+    # Backward-Compat Properties (Organiser-Migration Phase)
+    # Diese Properties ermöglichen es, bestehenden Code während der Migration
+    # unverändert weiterlaufen zu lassen. Nach der Migration können sie entfernt werden.
+
+    @property
+    def organiser_club_id_compat(self):
+        """Backward-Compat: Rückwärts-kompatible Rückgabe des organiser_club_id."""
+        return self.organiser.club_id if self.organiser else self.organiser_club_id
+
+    @property
+    def organiser_club_compat(self):
+        """Backward-Compat: Rückwärts-kompatible Rückgabe des organiser_club."""
+        return self.organiser.club if self.organiser else self.organiser_club
 
 
 def split_events_upcoming_past(events_sorted_asc):
@@ -695,6 +746,7 @@ class EventTemplate(db.Model):
     type = db.Column(db.String(20), default="regular", nullable=False)
     special_ruleset = db.Column(db.String(50), nullable=True)
     organiser_club_id = db.Column(db.Integer, db.ForeignKey("clubs.id"), nullable=True)
+    organiser_id = db.Column(db.Integer, db.ForeignKey("organisers.id"), nullable=True)
     pruefungsleiter = db.Column(db.String(255), nullable=True)
     entry_fee = db.Column(db.Numeric(10, 2), nullable=True)
     max_participants = db.Column(db.Integer, nullable=True)
@@ -731,6 +783,7 @@ class EventTemplate(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     organiser_club = db.relationship("Club")
+    organiser = db.relationship("Organiser", foreign_keys=[organiser_id], back_populates="event_templates")
     runs = db.relationship(
         "EventTemplateRun",
         back_populates="template",
@@ -747,6 +800,18 @@ class EventTemplate(db.Model):
         if not self.special_ruleset:
             return None
         return Event.SPECIAL_RULESET_LABELS.get(self.special_ruleset, self.special_ruleset)
+
+    # Backward-Compat Properties (Organiser-Migration Phase)
+
+    @property
+    def organiser_club_id_compat(self):
+        """Backward-Compat: Rückwärts-kompatible Rückgabe des organiser_club_id."""
+        return self.organiser.club_id if self.organiser else self.organiser_club_id
+
+    @property
+    def organiser_club_compat(self):
+        """Backward-Compat: Rückwärts-kompatible Rückgabe des organiser_club."""
+        return self.organiser.club if self.organiser else self.organiser_club
 
 
 class EventTemplateRun(db.Model):
