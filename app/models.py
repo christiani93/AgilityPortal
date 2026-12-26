@@ -77,6 +77,20 @@ class BillingMode(enum.Enum):
     ORGANIZER = "ORGANIZER"
 
 
+class WmQualiStatus(enum.Enum):
+    QUALIFIED = "QUALIFIED"
+    RESERVE = "RESERVE"
+    WITHDRAWN = "WITHDRAWN"
+    REVOKED = "REVOKED"
+
+
+class WmQualiValidationStatus(enum.Enum):
+    OK = "OK"
+    FLAGGED = "FLAGGED"
+    APPROVED = "APPROVED"
+    MANUALLY_MODIFIED = "MANUALLY_MODIFIED"
+
+
 # ---------------------------------------------------------------------------
 # Verein
 # ---------------------------------------------------------------------------
@@ -1903,3 +1917,70 @@ class CupFinalResult(db.Model):
 
     final = db.relationship("CupFinal")
     participant = db.relationship("CupFinalParticipant")
+
+
+# ---------------------------------------------------------------------------
+# WM-Qualifikation (WMQ) — Kontrolle/Verifikation der TKAMO-Ergebnisse
+# ---------------------------------------------------------------------------
+
+class WmQualiRanking(db.Model):
+    """
+    WM-Qualifikation Ranking: Importierte TKAMO-Ergebnisse zur Kontrolle.
+
+    Portal importiert TKAMO-Ergebnisse (PDF/CSV), validiert sie und speichert
+    zur Verifikation. TKAMO macht die echte Auswertung; Portal ist nur Kontroll-
+    system (wegen historischer TKAMO-Fehler).
+
+    Felder:
+    - team_license: SKG-Lizenz des Hundes
+    - qualification_status: QUALIFIED | RESERVE | WITHDRAWN | REVOKED
+    - validation_status: OK | FLAGGED | APPROVED | MANUALLY_MODIFIED
+    - Validierungs-Flags setzen während Import/Review
+    """
+    __tablename__ = "wm_quali_rankings"
+    __table_args__ = (
+        db.UniqueConstraint("season", "team_license", "category",
+                           name="uq_wm_quali_team_per_season"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    season = db.Column(db.Integer, nullable=False)  # z.B. 2027
+    team_license = db.Column(db.String(50), nullable=False)  # SKG-Lizenz
+    dog_name = db.Column(db.String(120), nullable=True)
+    handler_name = db.Column(db.String(120), nullable=True)
+    category = db.Column(db.String(1), nullable=False)  # S | M | I | L
+
+    # TKAMO-Ergebnisse
+    total_points = db.Column(db.Float, nullable=True)  # Gesamtpunkte
+    aggregate_rank = db.Column(db.Integer, nullable=True)  # Rang in Kategorie
+    is_reserve = db.Column(db.Boolean, default=False, nullable=False)
+
+    # Status
+    qualification_status = db.Column(
+        db.Enum(WmQualiStatus, name="wm_quali_status"),
+        default=WmQualiStatus.QUALIFIED,
+        nullable=False
+    )
+    validation_status = db.Column(
+        db.Enum(WmQualiValidationStatus, name="wm_quali_validation_status"),
+        default=WmQualiValidationStatus.OK,
+        nullable=False
+    )
+
+    # Validierungs-Flags (JSON: array von Issue-Codes)
+    validation_issues = db.Column(db.Text, nullable=True)  # JSON: ["FAULT_CUTOFF", ...]
+    validation_notes = db.Column(db.Text, nullable=True)  # Freitext Admin-Notizen
+
+    # Audit
+    imported_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    imported_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+    approved_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow,
+                          onupdate=datetime.utcnow, nullable=False)
+
+    imported_by = db.relationship("User", foreign_keys=[imported_by_id])
+    approved_by = db.relationship("User", foreign_keys=[approved_by_id])
+
+    def __repr__(self):
+        return f"<WmQualiRanking {self.season}/{self.category} {self.team_license} rank={self.aggregate_rank}>"
