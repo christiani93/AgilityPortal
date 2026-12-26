@@ -20,13 +20,9 @@ depends_on = None
 
 
 def upgrade():
-    # Create enums (MySQL-spezifisch)
-    op.execute("""
-    CREATE TYPE wm_quali_status AS ENUM('QUALIFIED', 'RESERVE', 'WITHDRAWN', 'REVOKED')
-    """)
-    op.execute("""
-    CREATE TYPE wm_quali_validation_status AS ENUM('OK', 'FLAGGED', 'APPROVED', 'MANUALLY_MODIFIED')
-    """)
+    # MariaDB/MySQL: ENUMs werden inline in der Spaltendefinition via sa.Enum(...)
+    # erzeugt. Kein separates `CREATE TYPE ... AS ENUM` (das ist PostgreSQL-only und
+    # schlägt auf MariaDB fehl).
 
     # Create table
     op.create_table(
@@ -68,5 +64,4 @@ def downgrade():
     op.drop_index(op.f('ix_wm_quali_rankings_category'), table_name='wm_quali_rankings')
     op.drop_index(op.f('ix_wm_quali_rankings_season'), table_name='wm_quali_rankings')
     op.drop_table('wm_quali_rankings')
-    op.execute("DROP TYPE IF EXISTS wm_quali_validation_status")
-    op.execute("DROP TYPE IF EXISTS wm_quali_status")
+    # Keine separaten ENUM-Typen auf MariaDB/MySQL (inline in Spalten) → kein DROP TYPE.

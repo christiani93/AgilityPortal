@@ -7,6 +7,7 @@ Create Date: 2026-12-26 09:11:58.961139
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.sql import text
 
 
 # revision identifiers, used by Alembic.
@@ -22,9 +23,20 @@ def upgrade():
     # Each final is for all classes (class_level=0 is wildcard for all Klassen 1+2+3).
 
     # Get max sort_index for new runs
-    result = op.get_bind().execute(
+    bind = op.get_bind()
+
+    # Idempotenz: wenn die 4 Finals schon existieren, nichts tun (Migration kann
+    # nach einem früheren Teil-Deploy erneut laufen).
+    existing = bind.execute(text(
+        "SELECT COUNT(*) FROM event_template_runs "
+        "WHERE template_id = 3 AND run_type = 'agility' AND is_final = 1 AND class_level = 0"
+    )).scalar() or 0
+    if existing >= 4:
+        return
+
+    result = bind.execute(text(
         "SELECT MAX(sort_index) FROM event_template_runs WHERE template_id = 3"
-    )
+    ))
     max_sort = result.scalar() or 0
     sort_index = max_sort + 1
 
