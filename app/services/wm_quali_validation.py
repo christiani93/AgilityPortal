@@ -7,7 +7,6 @@ Keine Scoring-Berechnung (macht TKAMO), nur Kontrolle/Verifikation.
 
 from typing import List, Dict, Any
 from dataclasses import dataclass
-from app.models import WmQualiRanking, Person, License
 
 
 @dataclass
