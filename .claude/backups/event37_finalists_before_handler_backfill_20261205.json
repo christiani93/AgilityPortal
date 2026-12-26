@@ -1,0 +1,69 @@
+{
+  "event_id": 37,
+  "event_name": "SKBS-SM + FMBB-WM-Quali – 05.12.2026",
+  "finalists": [
+    {
+      "id": 10722,
+      "event_id": 37,
+      "license": "16998",
+      "dog_name": "Cheina",
+      "handler_name": "",
+      "source": "jumping",
+      "position": 1
+    },
+    {
+      "id": 10723,
+      "event_id": 37,
+      "license": "16723",
+      "dog_name": "Unique",
+      "handler_name": "",
+      "source": "jumping",
+      "position": 2
+    },
+    {
+      "id": 10724,
+      "event_id": 37,
+      "license": "17099",
+      "dog_name": "Bliss Folly",
+      "handler_name": "",
+      "source": "jumping",
+      "position": 3
+    },
+    {
+      "id": 10725,
+      "event_id": 37,
+      "license": "17295",
+      "dog_name": "Kayda",
+      "handler_name": "",
+      "source": "agility",
+      "position": 4
+    },
+    {
+      "id": 10726,
+      "event_id": 37,
+      "license": "79801",
+      "dog_name": "Akiro",
+      "handler_name": "",
+      "source": "agility",
+      "position": 5
+    },
+    {
+      "id": 10727,
+      "event_id": 37,
+      "license": "16308",
+      "dog_name": "Lua",
+      "handler_name": "",
+      "source": "nachruecker",
+      "position": 6
+    },
+    {
+      "id": 10728,
+      "event_id": 37,
+      "license": "15832",
+      "dog_name": "Fay",
+      "handler_name": "",
+      "source": "nachruecker",
+      "position": 7
+    }
+  ]
+}

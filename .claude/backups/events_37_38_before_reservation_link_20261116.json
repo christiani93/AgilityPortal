@@ -1,0 +1,9 @@
+{
+  "_comment": "Prod-Backup vor Reservation-Verknüpfung + Typ-/ends_at-Korrektur (2026-11-16). Quelle: diag_dec_events.py gegen xahizivi_main. 0 Anmeldungen (AOA-Anmeldung).",
+  "_changes_applied": "Event 37+38: reservation_id=64 + reservation_synced_at gesetzt. Event 38: type skbs_sm->fmbb_quali, ends_at None->2026-12-06.",
+  "events_before": [
+    {"id": 37, "external_id": "SEASON_2627_skbs_fmbb_sa", "name": "SKBS-SM + FMBB-WM-Quali – 05.12.2026", "type": "skbs_sm", "starts_at": "2026-12-05 00:00:00", "ends_at": "2026-12-05 00:00:00", "ais_turniernummer": 12355, "reservation_id": null, "reservation_synced_at": null, "is_published": true, "status": "closed", "organiser_club_id": 16, "special_ruleset": null},
+    {"id": 38, "external_id": "SEASON_2627_skbs_fmbb_so", "name": "FMBB-WM-Quali – 06.12.2026", "type": "skbs_sm", "starts_at": "2026-12-06 00:00:00", "ends_at": null, "ais_turniernummer": 12356, "reservation_id": null, "reservation_synced_at": null, "is_published": true, "status": "closed", "organiser_club_id": 16, "special_ruleset": null}
+  ],
+  "reservation_64": {"id": 64, "status": "confirmed", "customer_name": "Nathalie Dänzer", "date_from": "2026-12-05", "date_to": "2026-12-06", "ais_turniernummer": 12355, "ais_turniernummer_extra": "12356", "bexio_order_id": 46, "bexio_order_nr": "AU-00046"}
+}

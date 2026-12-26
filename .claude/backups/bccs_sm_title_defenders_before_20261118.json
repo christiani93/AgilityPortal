@@ -1,0 +1,15 @@
+{
+  "_comment": "Prod-Backup vor Eintragen der BCCS-SM Titelverteidiger 2025 ins TV-Register (2026-11-18). Ist-Stand VORHER: 0 title_defender-Einträge an Events 34/35.",
+  "events": [
+    {"id": 34, "name": "BCCS-Schweizermeisterschaft 21.11.2026", "division": "sm", "ais": 12323},
+    {"id": 35, "name": "BCCS-Nachwuchsschweizermeisterschaft 22.11.2026", "division": "nachwuchs", "ais": 12324}
+  ],
+  "title_defenders_before": [],
+  "entries_added": [
+    {"event_id": 34, "license": "16214", "dog": "Tease", "handler": "Silvan Zumthurm", "category": "Large", "division": "sm"},
+    {"event_id": 34, "license": "15866", "dog": "Less", "handler": "Marco Brandenberger", "category": "Intermediate", "division": "sm"},
+    {"event_id": 35, "license": "16790", "dog": "Win", "handler": "Jeannine Gloor", "category": "Large", "division": "nachwuchs"},
+    {"event_id": 35, "license": "16480", "dog": "Beany", "handler": "Anita Leonardi", "category": "Intermediate", "division": "nachwuchs"}
+  ],
+  "_rollback": "DELETE FROM event_finalists WHERE source='title_defender' AND event_id IN (34,35);"
+}

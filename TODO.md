@@ -1,5 +1,20 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-26 — Edelweiss-Vorbereitung (Event ab 8.1.2027)
+Details Memory: `project_edelweiss_reglement`, `project_agilitysoftware_pending_next_build`.
+- [ ] **⚠️ RICHTUNGSENTSCHEID EDELWEISS (wartet auf Chris A/B):** Chris lieferte 26.12. das
+      2026er-Reglement („kein aktuelleres, bauen auf das 26 auf"). Das 2026er ist das
+      **klassische Format** (Who-can-beat-the-judge-Preisliste + Einzel-Agility-Final pro
+      Grösse, Quali Top-10%-je-Lauf ≤10 FP, Nachrücken). Herbst-Plan war aber **Team-Challenge**:
+      die 4 Final-Runs im EventTemplate „Edelweiss Challenge" (ID 3) wurden 09.10. GELÖSCHT,
+      SW-Wertung (P1+P2) + Portal-Blueprint `routes_team_challenge.py` angefangen.
+      **(A) Klassisch** → Final-Runs im Template ID 3 WIEDERHERSTELLEN + Quali/Final-Logik;
+      **(B) Team-Challenge** → angefangene Umstellung fertigbauen. NICHTS bauen bis Antwort.
+- [x] **AgilitySoftware Build #10 DEPLOYED** (Head `9f25553`): gebaut + Smoke-OK, in OneDrive-`dist\`
+      (verteilt sich selbst via Netzwerk-Laufwerk auf die anderen Rechner). Bündelt TKAMO-2027
+      #1 Lizenzcheck-8-Spalten/Email + #3 Resultat-Export Agility/Jumping + R-04 Zahlenformat +
+      champions.json-Export + Working-Tree #2–#8. Nächster Test-Event: Edelweiss ab 8.1.2027.
+
 ## Session 2026-12-12 (Teil 2) — TKAMO-Läufe-Generator + Sonderwertungen-Design
 Details Memory: `reference_tkamo_run_generation`, `project_event_evaluations_toggle`.
 - [x] **TKAMO-Läufe-Generator DEPLOYED** (`e37de8c`): Button „Läufe aus TKAMO erstellen"

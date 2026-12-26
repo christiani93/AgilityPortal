@@ -173,6 +173,11 @@
          class="{% if request.endpoint == 'reglement_admin.reglement_search' %}active{% endif %}">
         📖 {{ _('Reglement-Suche') }}
       </a>
+      <div class="nav-section">🌍 Qualifikationen</div>
+      <a href="{{ url_for('wm_quali_admin.wm_quali_overview') }}"
+         class="{% if 'wm_quali' in request.endpoint %}active{% endif %}">
+        🏅 WM-Qualifikation
+      </a>
       {% endif %}
       <div class="nav-section">{{ _('Feedback') }}</div>
       <a href="/feedback"
