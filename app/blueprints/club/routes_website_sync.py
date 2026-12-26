@@ -27,7 +27,7 @@ def event_tkamo_import(event_id):
 
     # Nur Superadmin oder eigener Verein
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -62,7 +62,7 @@ def event_description_save(event_id):
     event = db.get_or_404(Event, event_id)
 
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -82,7 +82,7 @@ def event_website_sync(event_id):
     event = db.get_or_404(Event, event_id)
 
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -111,7 +111,7 @@ def event_reservation_request(event_id):
     event = db.get_or_404(Event, event_id)
 
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -160,7 +160,7 @@ def event_reservation_join(event_id):
     event = db.get_or_404(Event, event_id)
 
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -176,7 +176,7 @@ def event_reservation_join(event_id):
 
     # Zugriff auf das Zielturnier prüfen (nicht fremde Reservationen anzapfen)
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == source.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == source.organiser_club_id_compat)):
         flash(_("Keine Berechtigung für das Zielturnier."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
@@ -247,7 +247,7 @@ def event_reservation_sync(event_id):
     event = db.get_or_404(Event, event_id)
 
     if not (current_user.is_superadmin or
-            (current_user.club_id and current_user.club_id == event.organiser_club_id)):
+            (current_user.club_id and current_user.club_id == event.organiser_club_id_compat)):
         flash(_("Keine Berechtigung."), "danger")
         return redirect(url_for("club.event_detail", event_id=event_id))
 

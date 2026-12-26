@@ -150,9 +150,10 @@ def cup_qual_run_add(cup_id):
     # Veranstalter-Einschränkung prüfen (Superadmin darf immer)
     is_superadmin = current_user.is_authenticated and getattr(current_user, 'is_superadmin', False)
     qual_event = db.session.get(Event, event_id)
-    if not is_superadmin and qual_event and not cup.allows_club(qual_event.organiser_club_id):
+    if not is_superadmin and qual_event and not cup.allows_club(qual_event.organiser_club_id_compat):
         allowed_names = ", ".join(ao.club.name for ao in cup.allowed_organisers)
-        club_name = qual_event.organiser_club.name if qual_event.organiser_club else "kein Verein"
+        org_club_id = qual_event.organiser_club_id_compat
+        club_name = db.session.get(Club, org_club_id).name if org_club_id else "kein Verein"
         flash(
             f"Der Veranstalter «{club_name}» darf diesen Cup nicht durchführen. "
             f"Erlaubte Vereine: {allowed_names}.",
@@ -305,9 +306,10 @@ def cup_event_add(cup_id):
 
     # Veranstalter-Einschränkung prüfen (Superadmin darf immer)
     is_superadmin = current_user.is_authenticated and getattr(current_user, 'is_superadmin', False)
-    if not is_superadmin and not cup.allows_club(event.organiser_club_id):
+    if not is_superadmin and not cup.allows_club(event.organiser_club_id_compat):
         allowed_names = ", ".join(ao.club.name for ao in cup.allowed_organisers)
-        club_name = event.organiser_club.name if event.organiser_club else "kein Verein"
+        org_club_id = event.organiser_club_id_compat
+        club_name = db.session.get(Club, org_club_id).name if org_club_id else "kein Verein"
         flash(
             f"Der Veranstalter «{club_name}» darf diesen Cup nicht durchführen. "
             f"Erlaubte Vereine: {allowed_names}.",
