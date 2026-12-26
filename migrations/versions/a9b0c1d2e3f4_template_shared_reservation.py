@@ -1,7 +1,7 @@
 """Vorlagen-gesteuerte geteilte Reservation (Mehrtages-Serie)
 
 Revision ID: a9b0c1d2e3f4
-Revises: f7a8b9c0d1e2
+Revises: e6f7a8b9c0d1
 Create Date: 2026-10-06
 
 Fügt zwei Felder hinzu:
@@ -15,8 +15,11 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
+# down_revision war ursprünglich 'f7a8b9c0d1e2' (Team-Challenge-Migration), die beim
+# Edelweiss-Rückbau (71e9bc9) gelöscht wurde. Repoint auf deren Parent e6f7a8b9c0d1,
+# damit der Alembic-Graph wieder lädt (die gelöschte Node war nie auf Prod).
 revision = 'a9b0c1d2e3f4'
-down_revision = 'f7a8b9c0d1e2'
+down_revision = 'e6f7a8b9c0d1'
 branch_labels = None
 depends_on = None
 
