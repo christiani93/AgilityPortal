@@ -8,7 +8,7 @@ import json
 from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for
 from flask_login import login_required, current_user
 from sqlalchemy import desc
-from app import db
+from app.extensions import db
 from app.models import WmQualiRanking, WmQualiStatus, WmQualiValidationStatus
 from app.services.wm_quali_validation import WmQualiValidator, ValidationIssue
 
