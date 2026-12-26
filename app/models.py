@@ -1263,7 +1263,7 @@ class Team(db.Model):
 
     Ein Hund/eine Registration darf pro Event nur in EINEM Team stecken; das
     lässt sich nicht als einzelner DB-Constraint ausdrücken (zwei Member-Spalten)
-    und wird daher im Service (`routes_team_challenge._validate_team`) geprüft.
+    und wird daher im Service validiert.
     """
     __tablename__ = "teams"
     __table_args__ = (
