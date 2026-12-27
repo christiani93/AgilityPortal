@@ -867,6 +867,11 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
                         )
 
     db.session.commit()
+
+    # Club-Mismatch-Mails versenden
+    cm_emails = _send_club_mismatch_emails(club_mismatch_by_handler, [event], [event.id])
+    class_emails.extend(cm_emails)
+
     return name_changes, class_emails, inactive_licenses
 
 
