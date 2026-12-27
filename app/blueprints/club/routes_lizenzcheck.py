@@ -520,7 +520,8 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str, test_mode: bool
 		else:
 			m_cls = None
 		if m_cls and 'Klasse im System' in line:
-			license_no = m_cls.group(1).rstrip('.')
+			# Lizenz: nur erste Wort nehmen (z.B. "1 Lord" → "1")
+			license_no = m_cls.group(1).rstrip('.').split()[0]
 			sys_code = m_cls.group(2).upper()
 
 			# Versuche sys_code zu parsen: "L1" (Kategorie+Klasse) oder "LA" (Kategorie+Level) etc.
@@ -777,7 +778,8 @@ def _parse_and_apply_tkamo(event, report_text: str, test_mode: bool = False) -> 
         else:
             m_cls = None
         if m_cls and 'Klasse im System' in line:
-            license_no = m_cls.group(1).rstrip('.')
+            # Lizenz: nur erste Wort nehmen (z.B. "1 Lord" → "1")
+            license_no = m_cls.group(1).rstrip('.').split()[0]
             sys_code = m_cls.group(2).upper()
 
             # Versuche sys_code zu parsen: "L1" (Kategorie+Klasse) oder "LA" (Kategorie+Level) etc.
