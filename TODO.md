@@ -38,6 +38,7 @@ Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `refe
       2 Buttons (TKAMO aktualisiert → Flag / Portal anpassen → Link). Flag `club_mismatch_acknowledged`
       (filterbar). Beide Parser-Pfade. Memory `reference_lizenzcheck_club_mismatch`.
 - [x] TKAMO-Verein-Hinweis im Anmeldeformular (event_detail Quick-Add) ergänzt (`1284deb`).
+- [x] **Brevo Contacts-Sync (AdminPortal)** (`7881dd8`): Nach Mail-Versend sync `FIRSTNAME`/`LASTNAME` zu Brevo-Datenbank (via `brevo.upsert_contact`).
 - [x] **Lizenzcheck Teil 2 — Parser-Fixes + Test-Modus + separate Boxen DEPLOYED** (`9fe226a`→`fa9d2ab`):
       - Club-Mismatch- & Klassen-Mails **getrennt** (Parser geben 4. Wert `club_mismatch_emails` zurück;
         blaue `bg-info`-Box vs. gelbe Klassen-Box). Vorher vermischt unter „Klassen-Bestätigung".
@@ -48,11 +49,12 @@ Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `refe
         `?test_mode=1` gibt „Method Not Allowed"). Aktiv → Timestamp an idem_key → Mail bei jedem Test neu.
       - Club-Name in Club-Mismatch-Mail aus `Club.vereinsnummer` statt Veranstalter-Club.
       Memory `reference_lizenzcheck_club_mismatch` (Abschnitt „Session 27.12. Teil 2").
-- [ ] **test_mode später evtl. hinter Env-Flag** (aktuell auch in Prod per Checkbox aktivierbar, bewusst).
-- [ ] **Club-Mismatch + Klassenwechsel-Mails i18n DE/FR/EN** (Chris: ALLE Mails dreisprachig).
-      Muster: registration_confirmation.html (adaptiv). Aktuell nur Deutsch.
-- [ ] **Club-Mismatch Nachcheck/Filter-UI** im Veranstalter-Panel (offene
-      `club_mismatch_acknowledged=False`-Fälle listen).
+- [x] **test_mode entfernt** (`41d4765`): Test-Modus-Checkbox aus Formular entfernt, `test_mode=False` hardcodiert. Idempotenz-Keys immer aktiv.
+- [x] **Club-Mismatch + Klassenwechsel-Mails i18n DE/FR/EN** (`48c205a`): Beide Mails jetzt dreisprachig (Vorbild: `registration_confirmation.html`).
+- [x] **Club-Mismatch Admin-Panel + Recheck** (`25b450b`/`83d4fa5`): Route `/admin/club-mismatch` mit Acknowledge-Button + Recheck-Button (zur Lizenzcheck-Seite).
+- [ ] **Mauroux-Problem: eine E-Mail für mehrere Handler** (`reference_mauroux_problem_multiple_handlers_same_email`):
+      Mehrere Handler unter gleicher E-Mail → Lizenzcheck-Mails können mehrdeutig sein. Status: **Monitoring**,
+      erst reagieren wenn echtes TKAMO-Error (Mail mit Klassenwechsel/Club-Mismatch und mehrere betroffene Handler).
 - [ ] **Veranstalter-Management im AdminPortal** prüfen/vervollständigen (Anlegen/Bearbeiten/Club-
       Zuordnung). Aktuell nicht dringend (nur SwissDogarena/Aarental). Memory `reference_organiser_management`.
 - [ ] Self-Service-Anmeldung für normale Konten öffnen (heute superadmin-only bei echten Turnieren,
