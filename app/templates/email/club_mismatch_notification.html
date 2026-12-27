@@ -3,81 +3,155 @@
 <head>
     <meta charset="utf-8">
     <style>
-        body { font-family: Arial, sans-serif; color: #333; line-height: 1.6; }
-        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-        .header { background-color: #f8f9fa; padding: 15px; border-left: 4px solid #ff9800; margin-bottom: 20px; }
-        .header h2 { margin: 0; color: #ff9800; }
-        .info-box { background-color: #fff3e0; padding: 15px; border-left: 4px solid #ff9800; margin: 15px 0; }
-        .dogs-list { margin: 20px 0; }
-        .dog-item { background-color: #f5f5f5; padding: 12px; margin: 8px 0; border-radius: 4px; }
-        .buttons { margin: 25px 0; text-align: center; }
-        .btn { display: inline-block; padding: 12px 24px; margin: 0 10px 10px 0; text-decoration: none; border-radius: 4px; font-weight: bold; }
-        .btn-tkamo { background-color: #2196F3; color: white; }
-        .btn-portal { background-color: #4CAF50; color: white; }
-        .btn:hover { opacity: 0.9; }
-        .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #ddd; font-size: 12px; color: #999; }
-        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
-        th { background-color: #f5f5f5; font-weight: bold; }
+        body { font-family: Arial, sans-serif; font-size: 14px; color: #222; background: #f8f8f8; margin: 0; padding: 0; }
+        .wrapper { max-width: 640px; margin: 30px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+        .header { background: #ff9800; color: #fff; padding: 24px 32px; }
+        .header h1 { margin: 0; font-size: 20px; }
+        .header p  { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+        .section { padding: 20px 32px; border-bottom: 1px solid #eee; }
+        .section:last-child { border-bottom: none; }
+        .lang-label { font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+        h2 { font-size: 16px; margin: 0 0 10px; color: #ff9800; }
+        .info-box { background: #fff3e0; border-left: 4px solid #ff9800; padding: 12px 16px; border-radius: 4px; margin: 12px 0; }
+        .info-box p { margin: 4px 0; }
+        .dogs-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+        .dogs-table th { background: #fff3e0; font-weight: bold; padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+        .dogs-table td { padding: 8px; border-bottom: 1px solid #eee; }
+        .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+        .btn { display: inline-block; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 14px; }
+        .btn-tkamo { background: #2196F3; color: #fff; }
+        .btn-portal { background: #4CAF50; color: #fff; }
+        hr { border: none; border-top: 2px dashed #ddd; margin: 0; }
+        .footer { background: #f0f0f0; padding: 14px 32px; font-size: 11px; color: #999; text-align: center; }
     </style>
 </head>
 <body>
-<div class="container">
+<div class="wrapper">
+
     <div class="header">
-        <h2>⚠️ Verein-Nichtübereinstimmung / Discordance d'association</h2>
+        <h1>⚠️ Verein-Nichtübereinstimmung</h1>
     </div>
 
-    <p>Lieber {{ handler_name }},</p>
-
-    <div class="info-box">
-        <strong>Beim Lizenzcheck hat das TKAMO-System festgestellt, dass der eingetragene Verein nicht mit Ihren Angaben im Portal übereinstimmt.</strong>
-        <p style="margin: 10px 0 0 0; font-size: 0.9em;">Das TKAMO-System hat folgende Hunde mit Vereins-Nichtübereinstimmung gemeldet:</p>
+    {# ── DEUTSCH ── #}
+    <div class="section">
+        <div class="lang-label">Deutsch</div>
+        <h2>Verein-Nichtübereinstimmung – bitte klären</h2>
+        <p>Hallo {{ handler_name }},</p>
+        <p>Beim Lizenzcheck hat das TKAMO-System festgestellt, dass der eingetragene Verein nicht mit Ihren Angaben im Portal übereinstimmt:</p>
+        <div class="info-box">
+            <table class="dogs-table">
+                <thead>
+                    <tr>
+                        <th>Hund</th>
+                        <th>Lizenz-Nr.</th>
+                        <th>Verein (TKAMO)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dog_info in dogs %}
+                    <tr>
+                        <td>{{ dog_info.dog_name }}</td>
+                        <td>{{ dog_info.license_no }}</td>
+                        <td>{{ dog_info.club_name }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p><strong>Mögliche Lösungen:</strong></p>
+        <ol style="margin: 8px 0; padding-left: 20px;">
+            <li>Sie haben den Verein im TKAMO-Dashboard aktualisiert</li>
+            <li>Der Verein im Portal soll korrigiert werden</li>
+        </ol>
+        <div class="btn-row">
+            <a href="{{ url_confirm_tkamo }}" class="btn btn-tkamo">✓ Im TKAMO aktualisiert</a>
+            <a href="{{ url_portal_edit }}" class="btn btn-portal">✎ Im Portal anpassen</a>
+        </div>
     </div>
 
-    <div class="dogs-list">
-        <table>
-            <thead>
-                <tr>
-                    <th>Hund</th>
-                    <th>Lizenz-Nr.</th>
-                    <th>Verein (Portal)</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for dog_info in dogs %}
-                <tr>
-                    <td>{{ dog_info.dog_name }}</td>
-                    <td>{{ dog_info.license_no }}</td>
-                    <td>{{ dog_info.club_number }} – {{ dog_info.club_name }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <hr>
+
+    {# ── FRANÇAIS ── #}
+    <div class="section">
+        <div class="lang-label">Français</div>
+        <h2>Discordance d'association – merci de clarifier</h2>
+        <p>Bonjour {{ handler_name }},</p>
+        <p>Lors du contrôle des licences, le système TKAMO a constaté que l'association enregistrée ne correspond pas à vos indications dans le portail :</p>
+        <div class="info-box">
+            <table class="dogs-table">
+                <thead>
+                    <tr>
+                        <th>Chien</th>
+                        <th>N° licence</th>
+                        <th>Association (TKAMO)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dog_info in dogs %}
+                    <tr>
+                        <td>{{ dog_info.dog_name }}</td>
+                        <td>{{ dog_info.license_no }}</td>
+                        <td>{{ dog_info.club_name }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p><strong>Solutions possibles :</strong></p>
+        <ol style="margin: 8px 0; padding-left: 20px;">
+            <li>Vous avez actualisé l'association dans le tableau de bord TKAMO</li>
+            <li>L'association dans le portail doit être corrigée</li>
+        </ol>
+        <div class="btn-row">
+            <a href="{{ url_confirm_tkamo }}" class="btn btn-tkamo">✓ Mise à jour dans TKAMO</a>
+            <a href="{{ url_portal_edit }}" class="btn btn-portal">✎ Corriger dans le portail</a>
+        </div>
     </div>
 
-    <p><strong>Was ist das Problem?</strong></p>
-    <p>Das TKAMO-System vergleicht den Verein aus unserer Anmeldung mit dem Verein, der in Ihrem TKAMO-Profil eingetragen ist. Falls diese nicht übereinstimmen, kann dies zur Nichtanerkennung führen.</p>
+    <hr>
 
-    <p><strong>Mögliche Lösungen:</strong></p>
-    <ol>
-        <li><strong>Verein im TKAMO-System aktualisiert:</strong> Falls Sie den Verein bereits im TKAMO-Dashboard (Profil → Adressdaten → Verein) korrigiert haben, klicken Sie auf den Button unten.</li>
-        <li><strong>Verein im Portal korrigieren:</strong> Falls der TKAMO-Verein korrekt ist, können Sie den Verein in unserem Portal für die betroffenen Hunde anpassen.</li>
-    </ol>
-
-    <div class="buttons">
-        <a href="{{ url_confirm_tkamo }}" class="btn btn-tkamo">✓ Im TKAMO aktualisiert</a>
-        <br>
-        <a href="{{ url_portal_edit }}" class="btn btn-portal">✎ Im Portal anpassen</a>
+    {# ── ENGLISH ── #}
+    <div class="section">
+        <div class="lang-label">English</div>
+        <h2>Club discrepancy – please clarify</h2>
+        <p>Dear {{ handler_name }},</p>
+        <p>During the licence check, the TKAMO system found that the registered club does not match your information in the portal:</p>
+        <div class="info-box">
+            <table class="dogs-table">
+                <thead>
+                    <tr>
+                        <th>Dog</th>
+                        <th>Licence No.</th>
+                        <th>Club (TKAMO)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dog_info in dogs %}
+                    <tr>
+                        <td>{{ dog_info.dog_name }}</td>
+                        <td>{{ dog_info.license_no }}</td>
+                        <td>{{ dog_info.club_name }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p><strong>Possible solutions:</strong></p>
+        <ol style="margin: 8px 0; padding-left: 20px;">
+            <li>You have updated the club in the TKAMO dashboard</li>
+            <li>The club in the portal should be corrected</li>
+        </ol>
+        <div class="btn-row">
+            <a href="{{ url_confirm_tkamo }}" class="btn btn-tkamo">✓ Updated in TKAMO</a>
+            <a href="{{ url_portal_edit }}" class="btn btn-portal">✎ Fix in portal</a>
+        </div>
     </div>
-
-    <p style="font-size: 0.9em; color: #666;">
-        <strong>Hinweis:</strong> Falls Sie bereits beide Systeme abgeglichen haben und alles stimmt, können Sie diese Mail ignorieren. Bei Fragen kontaktieren Sie bitte den Veranstalter.
-    </p>
 
     <div class="footer">
-        <p>AgilityPortal – Automatische Benachrichtigung zum Lizenzcheck<br>
-        Bitte antworten Sie nicht auf diese E-Mail.</p>
+        {{ handler_name }} &nbsp;·&nbsp; AgilityPortal &nbsp;·&nbsp;
+        Automatisch generiert / Généré automatiquement / Automatically generated
     </div>
+
 </div>
 </body>
 </html>
