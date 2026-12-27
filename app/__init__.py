@@ -75,6 +75,12 @@ def create_app():
     app.config["WEBSITE_API_TOKEN"] = os.environ.get("WEBSITE_API_TOKEN", "")
     app.config["PORTAL_PUBLIC_URL"] = os.environ.get("PORTAL_PUBLIC_URL", "")
 
+    # --- Mailversand (app/services/mailer.py) ---
+    # MAIL_PROVIDER: "smtp" (Default, HostPoint asmtp) | "proxy" (AdminPortal-Brevo-Proxy
+    # über WEBSITE_API_URL/TOKEN). MAIL_SENDER_NAME = Anzeigename beim Proxy-Versand.
+    app.config["MAIL_PROVIDER"] = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()
+    app.config["MAIL_SENDER_NAME"] = os.environ.get("MAIL_SENDER_NAME", "AgilityPortal")
+
     # --- Veranstalter-Funktionen, die fuer den ersten (schnelleren) Rollout der
     # Veranstalter-Umgebung noch ausgeblendet bleiben (fertig implementiert,
     # aber noch nicht fuer den initialen Go-Live vorgesehen). Default AUS;
