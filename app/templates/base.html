@@ -178,6 +178,10 @@
          class="{% if 'wm_quali' in request.endpoint %}active{% endif %}">
         🏅 WM-Qualifikation
       </a>
+      <a href="{{ url_for('sao_admin.sao_overview') }}"
+         class="{% if 'sao' in request.endpoint %}active{% endif %}">
+        👴 Swiss Agility Open
+      </a>
       {% endif %}
       <div class="nav-section">{{ _('Feedback') }}</div>
       <a href="/feedback"

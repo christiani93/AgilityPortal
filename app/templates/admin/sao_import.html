@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}SAO {{ season }} Import{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1>Swiss Agility Open {{ season }} — Import</h1>
+    <p class="text-muted">TKAMO-Ergebnisse importieren und validieren (Ü55 / Ü65)</p>
+
+    <div class="row mt-4">
+        <!-- CSV Upload -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">CSV-Datei hochladen</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-sm text-muted">
+                        Format: <code>license,dog_name,handler_name,category,age_bracket,total_points,rank,is_reserve</code><br>
+                        <small><code>age_bracket</code> = <code>UE55</code> oder <code>UE65</code>; <code>category</code> = S/M/I/L</small>
+                    </p>
+                    <form id="csv-form" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="csv_file" class="form-label">CSV-Datei:</label>
+                            <input type="file" class="form-control" id="csv_file" name="csv_file" accept=".csv">
+                            <small class="form-text text-muted">Komma-getrennt, Kopfzeile erforderlich</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Importieren</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manual JSON Entry -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Manueller JSON-Import</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-sm text-muted">Oder Ergebnisse direkt als JSON eintragen (PDF-Fallback)</p>
+                    <form id="json-form">
+                        <div class="mb-3">
+                            <label for="manual_json" class="form-label">JSON-Array:</label>
+                            <textarea class="form-control monospace" id="manual_json" name="manual_json"
+                                     rows="8" placeholder='[{"team_license":"L123","dog_name":"Fido","handler_name":"John","category":"L","age_bracket":"UE55","total_points":4.5,"aggregate_rank":1,"is_reserve":false}]'></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-success">Importieren</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="results" class="mt-4" style="display:none;">
+        <div class="alert" id="result-alert"></div>
+        <div id="validation-issues"></div>
+    </div>
+
+    <div class="mt-4">
+        <a href="{{ url_for('sao_admin.sao_overview') }}" class="btn btn-secondary">← Zurück</a>
+    </div>
+</div>
+
+<style>
+    .monospace { font-family: monospace; font-size: 0.9em; }
+    .text-sm { font-size: 0.875rem; }
+</style>
+
+<script>
+document.getElementById('csv-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const file = document.getElementById('csv_file').files[0];
+    if (!file) return alert('Datei erforderlich');
+    const formData = new FormData();
+    formData.append('csv_file', file);
+    submitImport(formData);
+});
+
+document.getElementById('json-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const json = document.getElementById('manual_json').value;
+    if (!json) return alert('JSON erforderlich');
+    const formData = new FormData();
+    formData.append('manual_json', json);
+    submitImport(formData);
+});
+
+async function submitImport(formData) {
+    try {
+        const response = await fetch('{{ url_for("sao_admin.sao_import_submit", season=season) }}', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+
+        const resultsDiv = document.getElementById('results');
+        const alertDiv = document.getElementById('result-alert');
+        const issuesDiv = document.getElementById('validation-issues');
+
+        if (response.ok) {
+            alertDiv.className = 'alert alert-success';
+            alertDiv.innerHTML = `✅ ${data.teams_imported} Teams importiert!`;
+            issuesDiv.innerHTML = '';
+        } else {
+            alertDiv.className = 'alert alert-warning';
+            alertDiv.innerHTML = `⚠️ ${data.teams_imported || 0} Teams importiert, aber ${data.summary ? data.summary.errors : '?'} Fehler gefunden`;
+            issuesDiv.innerHTML = '';
+            if (data.summary && data.summary.issues && data.summary.issues.length > 0) {
+                let html = '<h6>Validierungs-Probleme:</h6><ul>';
+                data.summary.issues.forEach(issue => {
+                    html += `<li><strong>${issue.code}</strong> (${issue.severity}): ${issue.message || issue.team_license}</li>`;
+                });
+                html += '</ul>';
+                issuesDiv.innerHTML = html;
+            } else if (data.error) {
+                issuesDiv.innerHTML = `<p class="text-danger">${data.error}</p>`;
+            }
+        }
+
+        resultsDiv.style.display = 'block';
+        window.scrollTo({top: resultsDiv.offsetTop, behavior: 'smooth'});
+
+        if (response.ok) {
+            setTimeout(() => {
+                window.location.href = '{{ url_for("sao_admin.sao_team_list", season=season) }}';
+            }, 2000);
+        }
+    } catch (error) {
+        alert('Import fehlgeschlagen: ' + error);
+    }
+}
+</script>
+{% endblock %}

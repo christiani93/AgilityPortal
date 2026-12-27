@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Swiss Agility Open {{ season }} Ranking{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h1>Swiss Agility Open {{ season }}</h1>
+    <p class="lead">FCI-Senioren-Wettbewerb — Ü55 / Ü65</p>
+
+    <!-- Qualified Teams -->
+    <div class="mt-5">
+        <h2 class="mb-4">Qualifizierte Teams</h2>
+        {% for bcode, blabel in age_brackets %}
+            {% set bracket_teams = rankings|selectattr('age_bracket', 'equalto', bcode)|list %}
+            {% if bracket_teams %}
+            <h3 class="mt-4">{{ blabel }}</h3>
+            {% for category in categories %}
+                {% set category_teams = bracket_teams|selectattr('category', 'equalto', category)|list %}
+                {% if category_teams %}
+                <div class="mb-4">
+                    <h5>Kategorie {{ category }}</h5>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:60px">Rang</th>
+                                    <th>Lizenz</th>
+                                    <th>Hund</th>
+                                    <th>Handler</th>
+                                    <th style="text-align:right">Punkte</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ranking in category_teams %}
+                                <tr>
+                                    <td><strong>{{ ranking.aggregate_rank or '—' }}</strong></td>
+                                    <td><code>{{ ranking.team_license }}</code></td>
+                                    <td>{{ ranking.dog_name or '—' }}</td>
+                                    <td>{{ ranking.handler_name or '—' }}</td>
+                                    <td style="text-align:right">{{ "%.2f"|format(ranking.total_points or 0) }} FP</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <!-- Reserves -->
+    {% if reserves %}
+    <div class="mt-5">
+        <h2 class="mb-4">Reserves (Nachrücker)</h2>
+        {% for bcode, blabel in age_brackets %}
+            {% set bracket_res = reserves|selectattr('age_bracket', 'equalto', bcode)|list %}
+            {% if bracket_res %}
+            <h3 class="mt-4">{{ blabel }}</h3>
+            {% for category in categories %}
+                {% set category_res = bracket_res|selectattr('category', 'equalto', category)|list %}
+                {% if category_res %}
+                <div class="mb-4">
+                    <h5>Kategorie {{ category }}</h5>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:60px">Rang</th>
+                                    <th>Lizenz</th>
+                                    <th>Hund</th>
+                                    <th>Handler</th>
+                                    <th style="text-align:right">Punkte</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ranking in category_res %}
+                                <tr class="table-warning">
+                                    <td><strong>{{ ranking.aggregate_rank or '—' }}</strong></td>
+                                    <td><code>{{ ranking.team_license }}</code></td>
+                                    <td>{{ ranking.dog_name or '—' }}</td>
+                                    <td>{{ ranking.handler_name or '—' }}</td>
+                                    <td style="text-align:right">{{ "%.2f"|format(ranking.total_points or 0) }} FP</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <hr class="mt-5">
+    <p class="text-muted text-sm">
+        <strong>Quelle:</strong> TKAMO Swiss Agility Open {{ season }} |
+        <strong>Reglement:</strong> <a href="https://www.tkamo.ch/de/agility/soawc.html" target="_blank">TKAMO SAO</a>
+    </p>
+</div>
+{% endblock %}

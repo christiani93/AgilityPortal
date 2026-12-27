@@ -1984,3 +1984,78 @@ class WmQualiRanking(db.Model):
 
     def __repr__(self):
         return f"<WmQualiRanking {self.season}/{self.category} {self.team_license} rank={self.aggregate_rank}>"
+
+
+class SaoRanking(db.Model):
+    """
+    SAO (Swiss Agility Open) Ranking — importierte TKAMO-Ergebnisse zur Kontrolle.
+
+    Analog zu WmQualiRanking, aber mit Alters-Kategorie (Ü55/Ü65) ZUSÄTZLICH zur
+    Grösse (S/M/I/L). Das ist der FCI-Senioren-Wettbewerb (ex SOAWC).
+
+    Portal rechnet KEINE Punkte — die offizielle Auswertung macht die TKAMO. Portal
+    ist reine Kontroll-/Validierungs-Ebene: TKAMO-Ergebnisse importieren, auf Daten-
+    Integrität prüfen, zur Verifikation anzeigen (wegen historischer TKAMO-Fehler).
+
+    Felder:
+    - team_license: SKG-Lizenz des Hundes
+    - age_bracket: 'UE55' (Ü55) | 'UE65' (Ü65)  — SAO-spezifisch
+    - category:    S | M | I | L
+    - qualification_status / validation_status: siehe Enums (mit WMQ geteilt)
+    """
+    __tablename__ = "sao_rankings"
+    __table_args__ = (
+        db.UniqueConstraint("season", "team_license", "category", "age_bracket",
+                           name="uq_sao_team_per_season"),
+    )
+
+    # Alters-Kategorien: Code (ASCII, für URL/Filter) -> Anzeige-Label
+    AGE_BRACKETS = {"UE55": "Ü55", "UE65": "Ü65"}
+
+    id = db.Column(db.Integer, primary_key=True)
+    season = db.Column(db.Integer, nullable=False)  # z.B. 2027
+    team_license = db.Column(db.String(50), nullable=False)  # SKG-Lizenz
+    dog_name = db.Column(db.String(120), nullable=True)
+    handler_name = db.Column(db.String(120), nullable=True)
+    category = db.Column(db.String(1), nullable=False)  # S | M | I | L
+    age_bracket = db.Column(db.String(8), nullable=False)  # UE55 | UE65
+
+    # TKAMO-Ergebnisse
+    total_points = db.Column(db.Float, nullable=True)  # Gesamt-Fehlerpunkte bzw. Punkte
+    aggregate_rank = db.Column(db.Integer, nullable=True)  # Rang in Kat+Altersklasse
+    is_reserve = db.Column(db.Boolean, default=False, nullable=False)
+
+    # Status (Enums mit WMQ geteilt — identische Semantik)
+    qualification_status = db.Column(
+        db.Enum(WmQualiStatus, name="sao_status"),
+        default=WmQualiStatus.QUALIFIED,
+        nullable=False
+    )
+    validation_status = db.Column(
+        db.Enum(WmQualiValidationStatus, name="sao_validation_status"),
+        default=WmQualiValidationStatus.OK,
+        nullable=False
+    )
+
+    # Validierungs-Flags (JSON: array von Issue-Dicts)
+    validation_issues = db.Column(db.Text, nullable=True)
+    validation_notes = db.Column(db.Text, nullable=True)  # Freitext Admin-Notizen
+
+    # Audit
+    imported_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    imported_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+    approved_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow,
+                          onupdate=datetime.utcnow, nullable=False)
+
+    imported_by = db.relationship("User", foreign_keys=[imported_by_id])
+    approved_by = db.relationship("User", foreign_keys=[approved_by_id])
+
+    @property
+    def age_bracket_label(self):
+        return self.AGE_BRACKETS.get(self.age_bracket, self.age_bracket)
+
+    def __repr__(self):
+        return (f"<SaoRanking {self.season}/{self.age_bracket}/{self.category} "
+                f"{self.team_license} rank={self.aggregate_rank}>")

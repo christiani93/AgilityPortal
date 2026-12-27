@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}SAO {{ season }} Teams{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h1>Swiss Agility Open {{ season }} — Ergebnisse Review</h1>
+
+    <!-- Filter Bar -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="GET" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Altersklasse:</label>
+                    <select name="age_bracket" class="form-select">
+                        <option value="">Alle</option>
+                        {% for code, label in age_brackets %}
+                        <option value="{{ code }}" {% if bracket_filter == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Kategorie:</label>
+                    <select name="category" class="form-select">
+                        <option value="">Alle</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Status:</label>
+                    <select name="status" class="form-select">
+                        <option value="">Alle</option>
+                        {% for status_code, status_label in status_options %}
+                        <option value="{{ status_code }}" {% if status_filter == status_code %}selected{% endif %}>{{ status_label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary w-100">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="card text-center"><div class="card-body">
+                <h6 class="card-title">Gesamt Teams</h6><h3>{{ stats.total }}</h3>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center"><div class="card-body">
+                <h6 class="card-title">Qualifiziert</h6><h3 class="text-success">{{ stats.qualified }}</h3>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center"><div class="card-body">
+                <h6 class="card-title">Reserves</h6><h3 class="text-info">{{ stats.reserves }}</h3>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center"><div class="card-body">
+                <h6 class="card-title">Validierungs-Issues</h6><h3 class="text-warning">{{ stats.flagged }}</h3>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Lizenz</th>
+                        <th>Hund</th>
+                        <th>Handler</th>
+                        <th>Alter</th>
+                        <th>Kat</th>
+                        <th style="text-align:center">Punkte</th>
+                        <th style="text-align:center">Rang</th>
+                        <th>Status</th>
+                        <th>Validierung</th>
+                        <th>Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ranking in rankings.items %}
+                    <tr>
+                        <td><code>{{ ranking.team_license }}</code></td>
+                        <td>{{ ranking.dog_name or '—' }}</td>
+                        <td>{{ ranking.handler_name or '—' }}</td>
+                        <td><span class="badge bg-dark">{{ ranking.age_bracket_label }}</span></td>
+                        <td><strong>{{ ranking.category }}</strong></td>
+                        <td style="text-align:center">{{ "%.2f"|format(ranking.total_points or 0) }}</td>
+                        <td style="text-align:center">
+                            {% if ranking.aggregate_rank %}{{ ranking.aggregate_rank }}{% if ranking.is_reserve %} (R){% endif %}{% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if ranking.qualification_status.value == 'QUALIFIED' %}
+                                <span class="badge bg-success">Qualifiziert</span>
+                            {% elif ranking.qualification_status.value == 'RESERVE' %}
+                                <span class="badge bg-info">Reserve</span>
+                            {% elif ranking.qualification_status.value == 'WITHDRAWN' %}
+                                <span class="badge bg-secondary">Zurückgezogen</span>
+                            {% elif ranking.qualification_status.value == 'REVOKED' %}
+                                <span class="badge bg-danger">Disqualifiziert</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ranking.validation_status.value == 'OK' %}
+                                <span class="text-success">✓ OK</span>
+                            {% elif ranking.validation_status.value == 'FLAGGED' %}
+                                <span class="text-warning">⚠ Probleme</span>
+                                {% if ranking.validation_issues %}
+                                    <br><small class="text-muted">{{ ranking.validation_issues|truncate(50) }}</small>
+                                {% endif %}
+                            {% elif ranking.validation_status.value == 'APPROVED' %}
+                                <span class="text-success">✓ Freigegeben</span>
+                            {% elif ranking.validation_status.value == 'MANUALLY_MODIFIED' %}
+                                <span class="text-secondary">✎ Manuell</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ranking.qualification_status.value in ['QUALIFIED', 'RESERVE'] %}
+                            <form method="POST" style="display:inline;">
+                                <button type="submit" formaction="{{ url_for('sao_admin.sao_revoke_team', season=season, license=ranking.team_license) }}"
+                                        class="btn btn-sm btn-danger" onclick="return confirm('Team wirklich widerrufen?')">
+                                    Widerrufen
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10" class="text-center text-muted py-4">Keine Teams — zuerst importieren.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if rankings.pages > 1 %}
+    {% set qs %}{% if category_filter %}&category={{ category_filter }}{% endif %}{% if bracket_filter %}&age_bracket={{ bracket_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% endset %}
+    <nav class="mt-3">
+        <ul class="pagination">
+            {% if rankings.has_prev %}
+            <li class="page-item"><a class="page-link" href="?page={{ rankings.prev_num }}{{ qs }}">← Vorherige</a></li>
+            {% endif %}
+            {% for page_num in rankings.iter_pages() %}
+                {% if page_num %}
+                <li class="page-item {% if page_num == rankings.page %}active{% endif %}">
+                    <a class="page-link" href="?page={{ page_num }}{{ qs }}">{{ page_num }}</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+            {% endfor %}
+            {% if rankings.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ rankings.next_num }}{{ qs }}">Nächste →</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    <!-- Action Buttons -->
+    <div class="mt-4 btn-group" role="group">
+        <form method="POST" style="display:inline;">
+            <button type="submit" formaction="{{ url_for('sao_admin.sao_approve', season=season) }}"
+                    class="btn btn-success" onclick="return confirm('SAO {{ season }} wirklich freigeben?')">
+                ✓ Freigeben &amp; Publizieren
+            </button>
+        </form>
+        <a href="{{ url_for('sao_admin.sao_export_csv', season=season) }}" class="btn btn-secondary">↓ CSV Exportieren</a>
+        <a href="{{ url_for('sao_admin.sao_overview') }}" class="btn btn-secondary">← Zurück</a>
+    </div>
+</div>
+{% endblock %}
