@@ -966,10 +966,7 @@ def club_lizenzcheck_multi():
 		flash(_("Bitte TKAMO-Ergebnis einfügen."), "warning")
 		return redirect(url_for("club.dashboard"))
 
-	# test_mode aus Form-Parameter oder Query-Parameter
-	test_mode = request.form.get("test_mode") or request.args.get("test_mode", "")
-	test_mode = test_mode.lower() in ("1", "true", "yes")
-	name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo_multi(events, report_text, test_mode=test_mode)
+	name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo_multi(events, report_text, test_mode=False)
 
 	# Speichere Lizenzcheck für alle Events
 	for event in events:
@@ -1002,10 +999,7 @@ def event_lizenzcheck(event_id):
         flash(_("Bitte TKAMO-Ergebnis einfügen."), "warning")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
-    # test_mode aus Form-Parameter oder Query-Parameter
-    test_mode = request.form.get("test_mode") or request.args.get("test_mode", "")
-    test_mode = test_mode.lower() in ("1", "true", "yes")
-    name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo(event, report_text, test_mode=test_mode)
+    name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo(event, report_text, test_mode=False)
 
     event.lizenzcheck_done_at = datetime.utcnow()
     event.lizenzcheck_report  = report_text

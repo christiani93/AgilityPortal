@@ -38,6 +38,17 @@ Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `refe
       2 Buttons (TKAMO aktualisiert → Flag / Portal anpassen → Link). Flag `club_mismatch_acknowledged`
       (filterbar). Beide Parser-Pfade. Memory `reference_lizenzcheck_club_mismatch`.
 - [x] TKAMO-Verein-Hinweis im Anmeldeformular (event_detail Quick-Add) ergänzt (`1284deb`).
+- [x] **Lizenzcheck Teil 2 — Parser-Fixes + Test-Modus + separate Boxen DEPLOYED** (`9fe226a`→`fa9d2ab`):
+      - Club-Mismatch- & Klassen-Mails **getrennt** (Parser geben 4. Wert `club_mismatch_emails` zurück;
+        blaue `bg-info`-Box vs. gelbe Klassen-Box). Vorher vermischt unter „Klassen-Bestätigung".
+      - **Klassencode-Parser flexibel** `[SMIL][0-9|A-Z]`: „LA" = Large-**Anfänger** (nicht Advance; Klasse A
+        gibt's nicht mehr), „L1" = Klasse 1. Alte Regex `([SMIL])(\d)` matchte „LA" nicht → keine Mail.
+      - **Lizenz-Zusatz** „Lizenz 1 Lord" → nur erstes Wort `.split()[0]` (DB kennt nur „1").
+      - **Test-Modus-Checkbox** im Result-Formular (Form-Feld, NICHT Query — Route ist POST-only,
+        `?test_mode=1` gibt „Method Not Allowed"). Aktiv → Timestamp an idem_key → Mail bei jedem Test neu.
+      - Club-Name in Club-Mismatch-Mail aus `Club.vereinsnummer` statt Veranstalter-Club.
+      Memory `reference_lizenzcheck_club_mismatch` (Abschnitt „Session 27.12. Teil 2").
+- [ ] **test_mode später evtl. hinter Env-Flag** (aktuell auch in Prod per Checkbox aktivierbar, bewusst).
 - [ ] **Club-Mismatch + Klassenwechsel-Mails i18n DE/FR/EN** (Chris: ALLE Mails dreisprachig).
       Muster: registration_confirmation.html (adaptiv). Aktuell nur Deutsch.
 - [ ] **Club-Mismatch Nachcheck/Filter-UI** im Veranstalter-Panel (offene
