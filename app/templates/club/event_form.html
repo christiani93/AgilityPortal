@@ -111,6 +111,15 @@
         </div>
       </div>
 
+      <div class="mb-3">
+        {{ form.confirmation_policy.label(class="form-label") }}
+        {{ form.confirmation_policy(class="form-select") }}
+        <div class="form-text">
+          Legt fest, wann eine Anmeldung als bestätigter Startplatz gilt. „Standard des
+          Veranstalters" übernimmt die Voreinstellung des Veranstalters (Vereins-Einstellungen).
+        </div>
+      </div>
+
       <div class="mb-1">
         <div class="form-check">
           {{ form.allows_bitches_in_season(class="form-check-input") }}

@@ -136,6 +136,10 @@
          class="{% if request.endpoint == 'club.club_lizenzcheck_select' %}active{% endif %}">
         🔍 {{ _('Lizenzcheck Wochenende') }}
       </a>
+      <a href="{{ url_for('club.organiser_settings') }}"
+         class="{% if 'organiser_settings' in request.endpoint %}active{% endif %}">
+        ⚙️ {{ _('Veranstalter-Einstellungen') }}
+      </a>
       {% if current_user.is_superadmin %}
       <a href="{{ url_for('club.users') }}"
          class="{% if request.endpoint == 'club.users' %}active{% endif %}">

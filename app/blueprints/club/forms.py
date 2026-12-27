@@ -73,6 +73,17 @@ class EventForm(FlaskForm):
         ],
         validators=[Optional()],
     )
+    # Bestätigungs-Policy dieses Events (leer = Veranstalter-Standard übernehmen)
+    confirmation_policy = SelectField(
+        _("Startplatz-Bestätigung"),
+        choices=[
+            ("", _("Standard des Veranstalters")),
+            ("AUTO", _("Sofort bestätigt (mit der Anmeldung)")),
+            ("ON_PAYMENT", _("Erst nach Zahlungseingang")),
+        ],
+        validators=[Optional()],
+    )
+
     # Nur für Superadmin befüllt — choices werden in der Route gesetzt
     club_id = SelectField(_("Verein"), coerce=int, validators=[Optional()])
 

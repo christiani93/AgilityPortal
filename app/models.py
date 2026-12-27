@@ -77,6 +77,20 @@ class BillingMode(enum.Enum):
     ORGANIZER = "ORGANIZER"
 
 
+class ConfirmationPolicy(enum.Enum):
+    """Regel, wann eine Anmeldung als bestätigter Startplatz zählt.
+
+    AUTO       = Startplatz gilt sofort mit der Anmeldung als bestätigt.
+    ON_PAYMENT = Startplatz gilt erst als bestätigt, wenn der Veranstalter den
+                 Zahlungseingang erfasst hat.
+
+    Massgeblich ist die Veranstalter-Voreinstellung (`Organiser.default_confirmation_policy`);
+    ein Event kann sie via `Event.confirmation_policy` übersteuern (NULL = erben).
+    """
+    AUTO = "AUTO"
+    ON_PAYMENT = "ON_PAYMENT"
+
+
 class WmQualiStatus(enum.Enum):
     QUALIFIED = "QUALIFIED"
     RESERVE = "RESERVE"
@@ -134,6 +148,13 @@ class Organiser(db.Model):
     slug = db.Column(db.String(100), nullable=False)  # URL-safe identifier
     bexio_customer_id = db.Column(db.Integer, nullable=True)  # Bexio-Kundennummer für Rechnungen
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    # Standard-Bestätigungs-Policy dieses Veranstalters (wird bei neuen Events
+    # vorausgefüllt; pro Event übersteuerbar). Massgebliche Einstellung (Chris 2026-12-27).
+    default_confirmation_policy = db.Column(
+        db.Enum(ConfirmationPolicy, name="confirmation_policy"),
+        default=ConfirmationPolicy.AUTO,
+        nullable=False,
+    )
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     notes = db.Column(db.Text, nullable=True)
@@ -506,6 +527,13 @@ class Event(db.Model):
     )
     billing_notes = db.Column(db.Text)
 
+    # Bestätigungs-Policy dieses Events. NULL = Veranstalter-Voreinstellung erben
+    # (siehe Organiser.default_confirmation_policy). Pro Event übersteuerbar.
+    confirmation_policy = db.Column(
+        db.Enum(ConfirmationPolicy, name="confirmation_policy"),
+        nullable=True,
+    )
+
     # Test-Flag: Testevent wird auf Teilnehmerseite nicht angezeigt
     is_test = db.Column(db.Boolean, default=False, nullable=False)
 
@@ -653,6 +681,26 @@ class Event(db.Model):
     def organiser_club_compat(self):
         """Backward-Compat: Rückwärts-kompatible Rückgabe des organiser_club."""
         return self.organiser.club if self.organiser else self.organiser_club
+
+    @property
+    def effective_confirmation_policy(self):
+        """Wirksame Bestätigungs-Policy: Event-Override, sonst Veranstalter-Default,
+        sonst AUTO. Neue Events tragen oft nur `organiser_club_id` (Schreibzugriffe
+        noch legacy), daher Fallback auf den Default-Organiser des Clubs."""
+        if self.confirmation_policy is not None:
+            return self.confirmation_policy
+        org = self.organiser
+        if org is None and self.organiser_club_id:
+            org = Organiser.query.filter_by(
+                club_id=self.organiser_club_id, slug="default").first()
+        if org is not None:
+            return org.default_confirmation_policy
+        return ConfirmationPolicy.AUTO
+
+    @property
+    def requires_payment_confirmation(self):
+        """True, wenn Startplätze erst nach erfasstem Zahlungseingang bestätigt werden."""
+        return self.effective_confirmation_policy == ConfirmationPolicy.ON_PAYMENT
 
 
 def split_events_upcoming_past(events_sorted_asc):
@@ -953,6 +1001,11 @@ class Registration(db.Model):
     wko_accepted = db.Column(db.Boolean, default=False, nullable=False)
     wko_accepted_at = db.Column(db.DateTime, nullable=True)
     wko_by_organizer = db.Column(db.Boolean, default=False, nullable=False)
+    # Bestätigungs-/Zahlungs-Workflow (V1): confirmed_at = Zeitpunkt, an dem der
+    # Startplatz bestätigt wurde; paid_at = Veranstalter hat Zahlungseingang erfasst
+    # (nur relevant bei ConfirmationPolicy.ON_PAYMENT). Beide nur Audit/Anzeige.
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    paid_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     event = db.relationship("Event")

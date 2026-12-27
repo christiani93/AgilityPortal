@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Veranstalter-Einstellungen') }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h1>⚙️ {{ _('Veranstalter-Einstellungen') }}</h1>
+  <p class="text-muted">
+    {{ _('Pro Veranstalter konfigurierbar. Diese Werte gelten als Voreinstellung für neue Turniere; pro Turnier übersteuerbar.') }}
+    {% if is_superadmin %}<br><span class="badge bg-dark">{{ _('Superadmin') }}</span> {{ _('Du siehst alle Veranstalter.') }}{% endif %}
+  </p>
+
+  {% if is_superadmin and organisers|length > 12 %}
+  <div class="mb-3">
+    <input type="text" id="org-filter" class="form-control" placeholder="{{ _('Verein oder Veranstalter suchen…') }}">
+  </div>
+  {% endif %}
+
+  {% if not organisers %}
+    <div class="alert alert-info">{{ _('Keine Veranstalter gefunden.') }}</div>
+  {% else %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle" id="org-table">
+      <thead class="table-light">
+        <tr>
+          {% if is_superadmin %}<th>{{ _('Verein') }}</th>{% endif %}
+          <th>{{ _('Veranstalter') }}</th>
+          <th style="min-width:280px">{{ _('Startplatz-Bestätigung') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in organisers %}
+        <tr data-search="{{ ((o.club.name if o.club else '') ~ ' ' ~ o.name)|lower }}">
+          {% if is_superadmin %}<td>{{ o.club.name if o.club else '—' }}</td>{% endif %}
+          <td><strong>{{ o.name }}</strong></td>
+          <td colspan="2">
+            <form method="post" action="{{ url_for('club.organiser_settings_save', organiser_id=o.id) }}"
+                  class="d-flex gap-2 align-items-center">
+              <select name="default_confirmation_policy" class="form-select form-select-sm">
+                {% for code, label in policies %}
+                <option value="{{ code }}" {% if o.default_confirmation_policy and o.default_confirmation_policy.value == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">{{ _('Speichern') }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  (function () {
+    var box = document.getElementById('org-filter');
+    if (!box) return;
+    box.addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase();
+      document.querySelectorAll('#org-table tbody tr').forEach(function (tr) {
+        tr.style.display = (tr.getAttribute('data-search') || '').indexOf(q) !== -1 ? '' : 'none';
+      });
+    });
+  })();
+</script>
+{% endblock %}

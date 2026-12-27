@@ -27,14 +27,20 @@ log = logging.getLogger(__name__)
 
 def send_registration_confirmation(registration) -> None:
     """
-    Sendet die dreisprachige Anmeldebestätigung an den Hundeführer.
-    Wird direkt nach dem Anlegen einer Anmeldung (Status PENDING) aufgerufen.
-    Fehler werden geloggt, aber nie an den Aufrufer weitergereicht.
+    Sendet die Anmelde-/Bestätigungsmail an den Hundeführer.
+
+    Zwei Fälle (Text richtet sich nach ``registration.status``):
+      - CONFIRMED → „Startplatz bestätigt" (AUTO-Policy, oder vom Veranstalter nach
+        erfasstem Zahlungseingang bestätigt)
+      - sonst (PENDING/SUBMITTED) → „Anmeldung eingegangen – Startplatz bestätigt nach
+        Zahlungseingang"; Zahlungsinfos (entry_fee/payment_info) werden mitgeschickt.
+
+    Versand über den providerneutralen ``mailer`` (SMTP heute, Brevo später). Fehler
+    werden geloggt, aber nie an den Aufrufer weitergereicht.
     """
     try:
-        if not current_app.config.get("MAIL_SERVER"):
-            log.warning("send_registration_confirmation: MAIL_SERVER nicht konfiguriert.")
-            return
+        from app.services import mailer
+        from app.models import RegistrationStatus
 
         event   = registration.event
         handler = registration.handler
@@ -49,6 +55,9 @@ def send_registration_confirmation(registration) -> None:
         category     = registration.category_code or "—"
         class_level  = registration.class_level or "—"
 
+        is_confirmed   = registration.status == RegistrationStatus.CONFIRMED
+        awaiting_payment = (not is_confirmed) and event.requires_payment_confirmation
+
         html_body = render_template(
             "email/registration_confirmation.html",
             event=event,
@@ -56,6 +65,10 @@ def send_registration_confirmation(registration) -> None:
             dog_name=dog_name,
             category=category,
             class_level=class_level,
+            is_confirmed=is_confirmed,
+            awaiting_payment=awaiting_payment,
+            entry_fee=event.entry_fee,
+            payment_info=event.payment_info,
         )
 
         # Reply-To = Klub des Veranstalters (falls vorhanden)
@@ -63,14 +76,18 @@ def send_registration_confirmation(registration) -> None:
         if event.organiser_club and event.organiser_club.email:
             reply_to = event.organiser_club.email
 
-        msg = Message(
-            subject=f"Anmeldung / Inscription / Registration – {event.name}",
-            recipients=[handler.email],
-            html=html_body,
-            reply_to=reply_to,
+        if is_confirmed:
+            subject = f"Startplatz bestätigt / Place confirmée – {event.name}"
+        else:
+            subject = f"Anmeldung eingegangen / Inscription reçue – {event.name}"
+
+        ok = mailer.send_email(
+            to=handler.email, subject=subject, html=html_body,
+            reply_to=reply_to, to_name=handler_name,
         )
-        mail.send(msg)
-        log.info("Bestätigungsmail gesendet an %s (Reg %s)", handler.email, registration.id)
+        if ok:
+            log.info("Anmeldemail (confirmed=%s) gesendet an %s (Reg %s)",
+                     is_confirmed, handler.email, registration.id)
 
     except Exception as exc:
         log.warning("send_registration_confirmation fehlgeschlagen: %s", exc)

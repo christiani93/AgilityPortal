@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from flask_mail import Message
 from app.extensions import mail
-from app.models import User, Club, Event, EventRun, EventJudge, Judge, PendingRequest, Person, Dog, DogOwner, DogOwnerRole, LicenseKind, Registration, RegistrationStatus, ScheduleBlock, LiveUpdate, Result, ResultImport, ResultPDF, StartNumber, TkaExportBatch, TkaExportRow, TkaImport, TkaFinding, ExchangeExportLog, EventFinalist, CupEvent, CupQualificationRun, CupQualifiedTeam, Document, EventTemplate, split_events_upcoming_past
+from app.models import User, Club, Event, EventRun, EventJudge, Judge, PendingRequest, Person, Dog, DogOwner, DogOwnerRole, LicenseKind, Registration, RegistrationStatus, ScheduleBlock, LiveUpdate, Result, ResultImport, ResultPDF, StartNumber, TkaExportBatch, TkaExportRow, TkaImport, TkaFinding, ExchangeExportLog, EventFinalist, CupEvent, CupQualificationRun, CupQualifiedTeam, Document, EventTemplate, ConfirmationPolicy, split_events_upcoming_past
 from app.services.template_service import create_event_from_template
 from .forms import AddUserForm, ChangePasswordForm, EventForm, EventRunForm, JudgeRequestForm, ClubRequestForm, ProfileForm, HandlerForm, DogForm, DogClassForm, DogDetailsForm, EventRegistrationForm
 
@@ -230,6 +230,64 @@ def admin_settings():
     )
     return render_template("club/admin_settings.html", keys=keys,
                            recent_live=recent_live, recent_imports=recent_imports)
+
+
+# ---------------------------------------------------------------------------
+# Veranstalter-Einstellungen (pro Organiser). Erweiterbar — V1: Bestätigungs-Policy.
+# club_admin verwaltet die Veranstalter seines Vereins; Superadmin sieht ALLE.
+# ---------------------------------------------------------------------------
+
+def _organisers_for_current_user():
+    """Liefert die Organiser-Query im Zugriffsbereich des Users (Superadmin = alle)."""
+    from app.models import Organiser
+    q = Organiser.query.order_by(Organiser.name)
+    if current_user.is_superadmin:
+        return q
+    if not current_user.club_id:
+        abort(403)
+    return q.filter_by(club_id=current_user.club_id)
+
+
+@club_bp.get("/organisers")
+@login_required
+def organiser_settings():
+    """Veranstalter-Einstellungen: Liste mit editierbarer Bestätigungs-Policy."""
+    if not current_user.can_manage_club:
+        abort(403)
+    organisers = _organisers_for_current_user().all()
+    return render_template(
+        "club/organiser_settings.html",
+        organisers=organisers,
+        policies=[(p.value, label) for p, label in (
+            (ConfirmationPolicy.AUTO, _("Sofort bestätigt (mit der Anmeldung)")),
+            (ConfirmationPolicy.ON_PAYMENT, _("Erst nach Zahlungseingang")),
+        )],
+        is_superadmin=current_user.is_superadmin,
+    )
+
+
+@club_bp.post("/organisers/<int:organiser_id>")
+@login_required
+def organiser_settings_save(organiser_id):
+    """Speichert die Einstellungen eines Veranstalters (Scope-geprüft)."""
+    if not current_user.can_manage_club:
+        abort(403)
+    from app.models import Organiser
+    organiser = db.session.get(Organiser, organiser_id)
+    if not organiser:
+        abort(404)
+    # Zugriffsschutz: Nicht-Superadmin darf nur eigene Vereins-Veranstalter ändern
+    if not current_user.is_superadmin and organiser.club_id != current_user.club_id:
+        abort(403)
+
+    policy_val = request.form.get("default_confirmation_policy")
+    if policy_val in {p.value for p in ConfirmationPolicy}:
+        organiser.default_confirmation_policy = ConfirmationPolicy(policy_val)
+        db.session.commit()
+        flash(_("Einstellungen für «%(name)s» gespeichert.", name=organiser.name), "success")
+    else:
+        flash(_("Ungültige Auswahl."), "warning")
+    return redirect(url_for("club.organiser_settings"))
 
 
 @club_bp.get("/reservations/ready")
@@ -612,6 +670,8 @@ def event_new():
             is_test=form.is_test.data,
             is_published=not form.is_test.data,
             organiser_club_id=club_id,
+            confirmation_policy=(ConfirmationPolicy(form.confirmation_policy.data)
+                                 if form.confirmation_policy.data else None),
             type="regular",
             status="draft",
         )
@@ -1045,6 +1105,8 @@ def event_edit(event_id):
         form.ends_at.data = event.ends_at.date() if event.ends_at else None
         form.registration_open_at.data = event.registration_open_at.date() if event.registration_open_at else None
         form.registration_close_at.data = event.registration_close_at.date() if event.registration_close_at else None
+        form.confirmation_policy.data = (event.confirmation_policy.value
+                                         if event.confirmation_policy else "")
         if current_user.is_superadmin:
             form.club_id.data = event.organiser_club_id or 0
             # evaluations aus kommagetrennte Zeichenkette in Checkboxen laden
@@ -1090,6 +1152,8 @@ def event_edit(event_id):
         event.is_test = form.is_test.data
         event.is_published = not form.is_test.data
         event.special_ruleset = form.special_ruleset.data or None
+        event.confirmation_policy = (ConfirmationPolicy(form.confirmation_policy.data)
+                                     if form.confirmation_policy.data else None)
         if current_user.is_superadmin:
             if form.club_id.data != 0:
                 # Find default organiser for selected club and link event
@@ -2285,9 +2349,16 @@ def event_view(event_id):
                 wko_accepted_at=datetime.utcnow(),
                 status=RegistrationStatus.PENDING,
             )
+            # Bestätigungs-Policy des Veranstalters/Events anwenden:
+            # AUTO → Startplatz sofort bestätigt; ON_PAYMENT → bleibt PENDING, bis
+            # der Veranstalter den Zahlungseingang erfasst (registration_confirm).
+            if event.effective_confirmation_policy == ConfirmationPolicy.AUTO:
+                reg.status = RegistrationStatus.CONFIRMED
+                reg.confirmed_at = datetime.utcnow()
             db.session.add(reg)
             db.session.commit()
-            # Bestätigungsmail senden (im Hintergrund, Fehler werden geloggt)
+            # Bestätigungs-/Eingangsmail senden (Text richtet sich nach reg.status;
+            # Fehler werden geloggt und nie an den Teilnehmer durchgereicht)
             try:
                 from app.services.email_service import send_registration_confirmation
                 send_registration_confirmation(reg)
@@ -2401,8 +2472,20 @@ def registration_confirm(reg_id):
         abort(404)
     _assert_event_access(reg.event)
     if reg.status in (RegistrationStatus.PENDING, RegistrationStatus.SUBMITTED):
+        now = datetime.utcnow()
         reg.status = RegistrationStatus.CONFIRMED
+        reg.confirmed_at = now
+        # Bei ON_PAYMENT bedeutet die Bestätigung durch den Veranstalter zugleich den
+        # erfassten Zahlungseingang.
+        if reg.event.requires_payment_confirmation and reg.paid_at is None:
+            reg.paid_at = now
         db.session.commit()
+        # Bestätigungsmail an den Teilnehmer („Startplatz bestätigt")
+        try:
+            from app.services.email_service import send_registration_confirmation
+            send_registration_confirmation(reg)
+        except Exception as _mail_exc:
+            current_app.logger.warning("Bestätigungsmail (confirm) fehlgeschlagen: %s", _mail_exc)
         flash(_("Anmeldung bestätigt."), "success")
     return redirect(url_for("club.event_detail", event_id=reg.event_id))
 

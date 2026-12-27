@@ -14,6 +14,7 @@
     h2 { font-size: 16px; margin: 0 0 12px; color: #1a5276; }
     .info-box { background: #eaf4fb; border-left: 4px solid #1a5276; padding: 12px 16px; border-radius: 4px; margin: 12px 0; }
     .info-box p { margin: 4px 0; }
+    .confirm-box { background: #eafaf1; border-left: 4px solid #27ae60; padding: 12px 16px; border-radius: 4px; margin: 12px 0; }
     .payment-box { background: #fdfbe8; border-left: 4px solid #d4ac0d; padding: 12px 16px; border-radius: 4px; margin: 12px 0; white-space: pre-wrap; font-family: monospace; font-size: 13px; }
     .footer { background: #f0f0f0; padding: 14px 32px; font-size: 11px; color: #999; text-align: center; }
     .divider { border: none; border-top: 2px dashed #ddd; margin: 0; }
@@ -27,24 +28,36 @@
     <p>{{ event.location }} &nbsp;·&nbsp; {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
   </div>
 
+  {% macro details(dog_l, cat_l, cls_l, ev_l, date_l, fee_l) -%}
+    <div class="info-box">
+      <p><strong>{{ dog_l }}:</strong> {{ dog_name }}</p>
+      <p><strong>{{ cat_l }}:</strong> {{ category }} &nbsp;·&nbsp; <strong>{{ cls_l }}:</strong> {{ class_level }}</p>
+      <p><strong>{{ ev_l }}:</strong> {{ event.name }}</p>
+      <p><strong>{{ date_l }}:</strong> {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
+      {% if entry_fee %}<p><strong>{{ fee_l }}:</strong> CHF {{ "%.2f"|format(entry_fee|float) }}</p>{% endif %}
+    </div>
+  {%- endmacro %}
+
   {# ── DEUTSCH ─────────────────────────────────────────────────────────────── #}
   <div class="section">
     <div class="lang-label">Deutsch</div>
-    <h2>Anmeldung erhalten</h2>
-    <p>Hallo {{ handler_name }},</p>
-    <p>Deine Anmeldung wurde erfolgreich entgegengenommen und wird geprüft.</p>
-    <div class="info-box">
-      <p><strong>Hund:</strong> {{ dog_name }}</p>
-      <p><strong>Kategorie:</strong> {{ category }} &nbsp;·&nbsp; <strong>Klasse:</strong> {{ class_level }}</p>
-      <p><strong>Turnier:</strong> {{ event.name }}</p>
-      <p><strong>Datum:</strong> {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
-      {% if event.entry_fee %}<p><strong>Startgeld:</strong> CHF {{ "%.2f"|format(event.entry_fee|float) }}</p>{% endif %}
-    </div>
-    {% if event.payment_info %}
-    <p>Bitte überweise das Startgeld mit folgendem Zahlungsauftrag:</p>
-    <div class="payment-box">{{ event.payment_info }}</div>
+    {% if is_confirmed %}
+      <h2>Startplatz bestätigt</h2>
+      <p>Hallo {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Deine Anmeldung ist <strong>bestätigt</strong> — du hast einen Startplatz.</p></div>
+    {% else %}
+      <h2>Anmeldung eingegangen</h2>
+      <p>Hallo {{ handler_name }},</p>
+      <p>Deine Anmeldung wurde erfolgreich entgegengenommen.</p>
     {% endif %}
-    <p>Du erhältst eine weitere Benachrichtigung sobald deine Anmeldung bestätigt wurde.</p>
+    {{ details("Hund", "Kategorie", "Klasse", "Turnier", "Datum", "Startgeld") }}
+    {% if payment_info %}
+    <p>{% if awaiting_payment %}Dein Startplatz wird nach Eingang des Startgeldes bestätigt. {% endif %}Zahlungsauftrag:</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif awaiting_payment %}
+    <p>Dein Startplatz wird bestätigt, sobald das Startgeld eingegangen ist.</p>
+    {% endif %}
+    {% if not is_confirmed %}<p>Du erhältst eine weitere Nachricht, sobald deine Anmeldung bestätigt wurde.</p>{% endif %}
   </div>
 
   <hr class="divider">
@@ -52,21 +65,23 @@
   {# ── FRANÇAIS ─────────────────────────────────────────────────────────────── #}
   <div class="section">
     <div class="lang-label">Français</div>
-    <h2>Inscription reçue</h2>
-    <p>Bonjour {{ handler_name }},</p>
-    <p>Votre inscription a bien été reçue et est en cours de vérification.</p>
-    <div class="info-box">
-      <p><strong>Chien :</strong> {{ dog_name }}</p>
-      <p><strong>Catégorie :</strong> {{ category }} &nbsp;·&nbsp; <strong>Classe :</strong> {{ class_level }}</p>
-      <p><strong>Concours :</strong> {{ event.name }}</p>
-      <p><strong>Date :</strong> {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
-      {% if event.entry_fee %}<p><strong>Taxe de participation :</strong> CHF {{ "%.2f"|format(event.entry_fee|float) }}</p>{% endif %}
-    </div>
-    {% if event.payment_info %}
-    <p>Veuillez effectuer le paiement selon les coordonnées suivantes :</p>
-    <div class="payment-box">{{ event.payment_info }}</div>
+    {% if is_confirmed %}
+      <h2>Place confirmée</h2>
+      <p>Bonjour {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Votre inscription est <strong>confirmée</strong> — vous avez une place de départ.</p></div>
+    {% else %}
+      <h2>Inscription reçue</h2>
+      <p>Bonjour {{ handler_name }},</p>
+      <p>Votre inscription a bien été reçue.</p>
     {% endif %}
-    <p>Vous recevrez une nouvelle notification dès que votre inscription sera confirmée.</p>
+    {{ details("Chien", "Catégorie", "Classe", "Concours", "Date", "Taxe") }}
+    {% if payment_info %}
+    <p>{% if awaiting_payment %}Votre place sera confirmée après réception de la taxe. {% endif %}Coordonnées de paiement :</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif awaiting_payment %}
+    <p>Votre place sera confirmée dès réception de la taxe de participation.</p>
+    {% endif %}
+    {% if not is_confirmed %}<p>Vous recevrez une nouvelle notification dès que votre inscription sera confirmée.</p>{% endif %}
   </div>
 
   <hr class="divider">
@@ -74,21 +89,23 @@
   {# ── ENGLISH ─────────────────────────────────────────────────────────────── #}
   <div class="section">
     <div class="lang-label">English</div>
-    <h2>Registration received</h2>
-    <p>Dear {{ handler_name }},</p>
-    <p>Your registration has been received and is being reviewed.</p>
-    <div class="info-box">
-      <p><strong>Dog:</strong> {{ dog_name }}</p>
-      <p><strong>Category:</strong> {{ category }} &nbsp;·&nbsp; <strong>Class:</strong> {{ class_level }}</p>
-      <p><strong>Event:</strong> {{ event.name }}</p>
-      <p><strong>Date:</strong> {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
-      {% if event.entry_fee %}<p><strong>Entry fee:</strong> CHF {{ "%.2f"|format(event.entry_fee|float) }}</p>{% endif %}
-    </div>
-    {% if event.payment_info %}
-    <p>Please transfer the entry fee using the following payment details:</p>
-    <div class="payment-box">{{ event.payment_info }}</div>
+    {% if is_confirmed %}
+      <h2>Start place confirmed</h2>
+      <p>Dear {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Your registration is <strong>confirmed</strong> — you have a start place.</p></div>
+    {% else %}
+      <h2>Registration received</h2>
+      <p>Dear {{ handler_name }},</p>
+      <p>Your registration has been received.</p>
     {% endif %}
-    <p>You will receive another notification once your registration has been confirmed.</p>
+    {{ details("Dog", "Category", "Class", "Event", "Date", "Entry fee") }}
+    {% if payment_info %}
+    <p>{% if awaiting_payment %}Your start place will be confirmed once the entry fee is received. {% endif %}Payment details:</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif awaiting_payment %}
+    <p>Your start place will be confirmed once the entry fee has been received.</p>
+    {% endif %}
+    {% if not is_confirmed %}<p>You will receive another notification once your registration has been confirmed.</p>{% endif %}
   </div>
 
   <div class="footer">
