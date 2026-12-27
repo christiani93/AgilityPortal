@@ -1,15 +1,63 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-27 — Crash-Incident-Fix + SAO-Modul
+Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `reference_sao_reglement`,
+`feedback_check_crashes_after_deploy`.
+- [x] **465 Portal-Crashes behoben** (`98bdbb3`+`ca0f613`): Alembic-Graph war kaputt
+      (dangling `f7a8b9c0d1e2` nach Edelweiss-Revert + Multi-Head) → `flask db`-Befehle starben
+      → Prod hing still auf `tkbem01`, Code erwartete `events.organiser_id`/`evaluations`.
+      Fix: dangling repoint + `merge01`-Merge + `wm_quali_01` MariaDB-fix → alle Migrationen
+      nachgezogen (org003: 449 Organisers). Alle Crashes resolved.
+- [x] **SAO-Modul (Swiss Agility Open, Ü55/Ü65) FERTIG + DEPLOYED** (`35421c1`, Migr. `sao_01`):
+      FCI-Senioren nach WMQ-Muster (Portal rechnet NICHT). Model `SaoRanking`+`age_bracket`,
+      `SaoValidator`, Admin+Public-Routes, 4 Templates, Nav-Link, 10 Tests grün. E2E auf Prod
+      verifiziert (Import→Review→Approve→Public→CSV). **Deploy-Crash-Check: 0 echte Crashes.**
+- [ ] **SAO E2E mit echten TKAMO-Daten** am Eventtag (Chris liefert PDF/CSV). Analog WMQ.
+- [x] **Teilnehmeranmeldung V1 — Teil 1 DEPLOYED** (`09cb2dd`, Migr. `reg_confirm_01`):
+      Bestätigungs-Policy (AUTO|ON_PAYMENT) pro Veranstalter (`Organiser.default_confirmation_policy`)
+      + Event-Override; AUTO→sofort bestätigt+Mail, ON_PAYMENT→offen bis Veranstalter bestätigt
+      (confirmed_at/paid_at+Mail). Adaptive dreisprachige Mail (eingegangen vs. bestätigt +
+      Zahlungsinfos). Veranstalter-Einstellungsseite `/club/organisers` (erweiterbar, Superadmin
+      sieht alle). Provider-neutrale `mailer`-Schicht (smtp|proxy). E2E verifiziert, 0 Crashes.
+- [x] **Mailversand-Architektur geklärt mit AdminPortal:** Mail-Proxy `POST admin.z-b.tech/api/mail/send`
+      (Bearer WEBSITE_API_TOKEN=PORTAL_API_TOKEN) → Brevo, Absender anmeldung@news.z-b.tech,
+      FREE 300/Tag (Newsletter teilt sich das Kontingent → 429/502 = „morgen weiter"). Proxy live
+      (AdminPortal `a8c8aa5`). Memory `reference_portal_mail_via_adminportal_proxy`.
+- [x] **Brevo-Proxy aktiv:** `MAIL_PROVIDER=proxy` in Prod gesetzt, Fix `b0cde51` (MAIL_PROVIDER
+      wurde nie in app.config kopiert), Testmail an christiani93@gmail.com verifiziert angekommen.
+- [x] **Teil 2 (Massenmails) DEPLOYED** (`7c6292e`, gated AUS): Startnummern + Zeitplan, Vorschau→
+      Freigabe, Auto-Links, nur bestätigte Event-Teilnehmer (dedup), Budget/502-Pause+Idempotenz,
+      **Zeitplan-Mail mit erster Briefingzeit pro Klasse** (Prod-verifiziert Event 50: Kl.1 07:30/
+      Kl.2 09:35/Kl.3 12:50, 127 Empfänger). `event_schedule_info.py`, 3 Tests grün.
+- [ ] **Massenmail scharf schalten:** `ENABLE_ORGANIZER_BULK_EMAIL=1` in Prod + kontrollierter
+      Erst-Versand (kleines/Test-Event) bevor an ein 100+-Event (Budget 300/Tag beachten).
+- [ ] Klassenwechsel-Mail (routes_lizenzcheck) ebenfalls auf den Proxy (mailer) umstellen (Chris-Wunsch).
+      Heute sendet sie noch direkt per flask_mail Message.
+- [ ] Self-Service-Anmeldung für normale Konten öffnen (heute superadmin-only bei echten Turnieren,
+      nur `is_test=True` offen) — Produktentscheid, s. Block „Self-Service-Anmeldung testen" unten.
+- [ ] Optional: Deploy-Script härten (`flask db current` == `heads` prüfen, laut fehlschlagen),
+      damit ein stiller Migrations-Fehler nicht nochmal unbemerkt bleibt.
+
+## Session 2026-12-26 (Teil 2) — WMQ-MVP + Veranstalter Phase B
+Details Memory: `project_tkamo_wm_quali`, `organiser-model-phase-ab`, `reference_agilityportal_supervisord_logs`.
+- [x] **WMQ-MVP Phase A+B DEPLOYED** (`c2e7de6`/`a58ddf0`/`2e6519c`/`8b55e02`, Migr. `wm_quali_01`):
+      Reine Kontroll-/Validierungs-Ebene — Portal rechnet NICHT, TKAMO rechnet („nur Quali, nicht
+      WM selber"). Import CSV/JSON → Validierung (≤5.99 FP, Dupes, max 100 Quali + max 3 Reserve/Kat)
+      → Review (Filter/Pagination/Approve/Revoke) → Approve → Public `/wm-quali/<season>` → CSV-Export.
+      Admin-Dashboard `/admin/wm-quali`, Nav-Link in `base.html` („🌍 Qualifikationen", superadmin-only).
+- [x] **Veranstalter Phase B KOMPLETT** (`44ac034`): Tranche 2 (7 Read-Accesses →
+      `organiser_club_id_compat` in routes_cups/routes_website_sync/event_info.html). Tranches 3+4
+      entfallen — nur noch bewusste Legacy-Schreibzugriffe (commands.py, template_service.py, form.html).
+- [ ] **WMQ End-to-End-Test** mit echten TKAMO-Daten am Eventtag (Chris liefert PDF/CSV dann).
+- [ ] **SAO/SO-Modul** (Swiss Agility Open, Ü55/Ü65 Alters-Event) nach gleichem Muster wie WMQ.
+      Deadline für WMQ+SO: **13.03.2027**.
+
 ## Session 2026-12-26 — Edelweiss-Vorbereitung (Event ab 8.1.2027)
 Details Memory: `project_edelweiss_reglement`, `project_agilitysoftware_pending_next_build`.
-- [ ] **⚠️ RICHTUNGSENTSCHEID EDELWEISS (wartet auf Chris A/B):** Chris lieferte 26.12. das
-      2026er-Reglement („kein aktuelleres, bauen auf das 26 auf"). Das 2026er ist das
-      **klassische Format** (Who-can-beat-the-judge-Preisliste + Einzel-Agility-Final pro
-      Grösse, Quali Top-10%-je-Lauf ≤10 FP, Nachrücken). Herbst-Plan war aber **Team-Challenge**:
-      die 4 Final-Runs im EventTemplate „Edelweiss Challenge" (ID 3) wurden 09.10. GELÖSCHT,
-      SW-Wertung (P1+P2) + Portal-Blueprint `routes_team_challenge.py` angefangen.
-      **(A) Klassisch** → Final-Runs im Template ID 3 WIEDERHERSTELLEN + Quali/Final-Logik;
-      **(B) Team-Challenge** → angefangene Umstellung fertigbauen. NICHTS bauen bis Antwort.
+- [x] **✅ RICHTUNGSENTSCHEID EDELWEISS: (A) Klassisch 2026** (Chris bestätigt 26.12.). Rückbau
+      DEPLOYED (`71e9bc9`): 4 Final-Runs zu Template ID 3 zurückgeführt, `routes_team_challenge.py`
+      + Team-Challenge-Migration + Templates/Tests gelöscht, Prod-Deploy erfolgreich. 2026er-Format
+      gilt weiter (Who-can-beat-the-judge-Preisliste + Einzel-Agility-Final pro Grösse).
 - [x] **AgilitySoftware Build #10 DEPLOYED** (Head `9f25553`): gebaut + Smoke-OK, in OneDrive-`dist\`
       (verteilt sich selbst via Netzwerk-Laufwerk auf die anderen Rechner). Bündelt TKAMO-2027
       #1 Lizenzcheck-8-Spalten/Email + #3 Resultat-Export Agility/Jumping + R-04 Zahlenformat +

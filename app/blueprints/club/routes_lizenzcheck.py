@@ -21,10 +21,9 @@ from datetime import datetime
 from flask import abort, current_app, render_template, request, Response, url_for
 from flask_babel import _
 from flask_login import login_required, current_user
-from flask_mail import Message
 from itsdangerous import URLSafeSerializer, BadSignature
 
-from app.extensions import db, mail
+from app.extensions import db
 from app.ioc_codes import IOC_COUNTRIES
 from app.models import Dog, Event, LicenseKind, Registration, RegistrationStatus, User, split_events_upcoming_past
 from .routes import club_bp, _assert_event_access
@@ -451,8 +450,9 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 			token_import = _make_confirm_token(event_ids_for_dog, dog.id, imp_cat, imp_cls)
 			token_system = _make_confirm_token(event_ids_for_dog, dog.id, sys_cat, sys_cls)
 
-			if handler_email and current_app.config.get("MAIL_SERVER"):
+			if handler_email:
 				try:
+					from app.services import mailer
 					url_import = url_for(
 						"club.lizenzcheck_confirm", token=token_import, _external=True
 					)
@@ -472,19 +472,23 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 						url_confirm_import=url_import,
 						url_confirm_system=url_system,
 					)
-					msg = Message(
-						subject=f"Klassen-Bestätigung / Confirmation de classe – Wochenende",
-						recipients=[handler_email],
-						html=html,
-						reply_to=reply_to,
+					subject = f"Klassen-Bestätigung / Confirmation de classe – Wochenende"
+					idem_key = f"lic-{license_no}-classchange-{'-'.join(str(eid) for eid in sorted(event_ids_for_dog))}"
+					ok = mailer.send_email(
+						to=handler_email, subject=subject, html=html,
+						reply_to=reply_to, to_name=handler_name,
+						tags=["agilityportal", "lizenzcheck", "classchange"],
+						idempotency_key=idem_key,
 					)
-					mail.send(msg)
-					event_count = len(event_ids_for_dog)
-					class_emails.append(
-						f"📧 Mail gesendet an {handler_email} — {dog.name} ({license_no}): "
-						f"{_CAT_LABEL.get(imp_cat, imp_cat)} Kl.{imp_cls} vs. "
-						f"{_CAT_LABEL.get(sys_cat, sys_cat)} Kl.{sys_cls} ({event_count} Events)"
-					)
+					if ok:
+						event_count = len(event_ids_for_dog)
+						class_emails.append(
+							f"📧 Mail gesendet an {handler_email} — {dog.name} ({license_no}): "
+							f"{_CAT_LABEL.get(imp_cat, imp_cat)} Kl.{imp_cls} vs. "
+							f"{_CAT_LABEL.get(sys_cat, sys_cat)} Kl.{sys_cls} ({event_count} Events)"
+						)
+					else:
+						class_emails.append(f"⚠️ Mail-Fehler {license_no}: Versand fehlgeschlagen")
 					time.sleep(0.5)
 				except Exception as exc:
 					class_emails.append(f"⚠️ Mail-Fehler {license_no}: {exc}")
@@ -639,8 +643,9 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
                 "club.lizenzcheck_confirm", token=token_system, _external=True
             )
 
-            if handler_email and current_app.config.get("MAIL_SERVER"):
+            if handler_email:
                 try:
+                    from app.services import mailer
                     html = render_template(
                         "email/class_confirm.html",
                         event=event,
@@ -654,18 +659,22 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
                         url_confirm_import=url_import,
                         url_confirm_system=url_system,
                     )
-                    msg = Message(
-                        subject=f"Klassen-Bestätigung / Confirmation de classe – {event.name}",
-                        recipients=[handler_email],
-                        html=html,
-                        reply_to=reply_to,
+                    subject = f"Klassen-Bestätigung / Confirmation de classe – {event.name}"
+                    idem_key = f"lic-{license_no}-classchange-{event_id}"
+                    ok = mailer.send_email(
+                        to=handler_email, subject=subject, html=html,
+                        reply_to=reply_to, to_name=handler_name,
+                        tags=["agilityportal", "lizenzcheck", "classchange"],
+                        idempotency_key=idem_key,
                     )
-                    mail.send(msg)
-                    class_emails.append(
-                        f"📧 Mail gesendet an {handler_email} — {dog.name} ({license_no}): "
-                        f"{_CAT_LABEL.get(imp_cat, imp_cat)} Kl.{imp_cls} vs. "
-                        f"{_CAT_LABEL.get(sys_cat, sys_cat)} Kl.{sys_cls}"
-                    )
+                    if ok:
+                        class_emails.append(
+                            f"📧 Mail gesendet an {handler_email} — {dog.name} ({license_no}): "
+                            f"{_CAT_LABEL.get(imp_cat, imp_cat)} Kl.{imp_cls} vs. "
+                            f"{_CAT_LABEL.get(sys_cat, sys_cat)} Kl.{sys_cls}"
+                        )
+                    else:
+                        class_emails.append(f"⚠️ Mail-Fehler {license_no}: Versand fehlgeschlagen")
                     time.sleep(0.5)
                 except Exception as exc:
                     class_emails.append(f"⚠️ Mail-Fehler {license_no}: {exc}")
