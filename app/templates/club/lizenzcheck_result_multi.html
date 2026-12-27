@@ -56,6 +56,20 @@
   </div>
   {% endif %}
 
+  {# ── Club-Mismatch-Mails ── #}
+  {% if club_mismatch_emails %}
+  <div class="card mb-3 border-info">
+    <div class="card-header bg-info text-white">
+      📧 {{ _('Verein-Nichtübereinstimmung — Mails versendet') }} ({{ club_mismatch_emails|length }})
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for item in club_mismatch_emails %}
+      <li class="list-group-item small font-monospace">{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
   {# ── Hundenamen-Korrekturen ── #}
   {% if name_changes %}
   <div class="card mb-3 border-success">
@@ -70,7 +84,7 @@
   </div>
   {% endif %}
 
-  {% if not inactive_licenses and not class_emails and not name_changes %}
+  {% if not inactive_licenses and not class_emails and not club_mismatch_emails and not name_changes %}
   <div class="alert alert-success mb-3">
     ✅ {{ _('Keine Abweichungen erkannt.') }}
   </div>

@@ -428,12 +428,12 @@ def _send_club_mismatch_emails(club_mismatch_by_handler: dict, events: list, eve
 	return status_msgs
 
 
-def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, list, list]:
+def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, list, list, list]:
 	"""
 	Parst TKAMO-Text für mehrere Events zusammen.
 	Ähnlich wie Single-Event, aber verarbeitet Anmeldungen aus allen Events.
 
-	Rückgabe: (name_changes, class_emails, inactive_licenses)
+	Rückgabe: (name_changes, class_emails, club_mismatch_emails, inactive_licenses)
 	"""
 	event_ids = [e.id for e in events]
 
@@ -448,9 +448,10 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 	if events[0].organiser_club and events[0].organiser_club.email:
 		reply_to = events[0].organiser_club.email
 
-	name_changes: list[str] = []
-	class_emails: list[str] = []
-	inactive_licenses: list[str] = []
+	name_changes:        list[str] = []
+	class_emails:        list[str] = []
+	club_mismatch_emails: list[str] = []
+	inactive_licenses:   list[str] = []
 
 	# Sammle club-mismatch Fälle pro Handler
 	club_mismatch_by_handler: dict[int, dict] = {}  # handler_id → {dog_ids, event_ids, ...}
@@ -652,19 +653,20 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 
 	# Club-Mismatch-Mails versenden
 	cm_emails = _send_club_mismatch_emails(club_mismatch_by_handler, events, event_ids)
-	class_emails.extend(cm_emails)
+	club_mismatch_emails.extend(cm_emails)
 
-	return name_changes, class_emails, inactive_licenses
+	return name_changes, class_emails, club_mismatch_emails, inactive_licenses
 
 
-def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
+def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list, list]:
     """
     Parst TKAMO-Text und führt automatische Aktionen aus.
 
-    Rückgabe: (name_changes, class_emails, inactive_licenses)
-      name_changes   : Liste von Strings (was geändert wurde)
-      class_emails   : Liste von Strings (wer angeschrieben wurde)
-      inactive_licenses: Liste von Strings (inaktive Lizenzen → nicht startberechtigt)
+    Rückgabe: (name_changes, class_emails, club_mismatch_emails, inactive_licenses)
+      name_changes        : Liste von Strings (was geändert wurde)
+      class_emails        : Liste von Strings (Klassen-Bestätigungsmails)
+      club_mismatch_emails: Liste von Strings (Club-Mismatch-Mails)
+      inactive_licenses   : Liste von Strings (inaktive Lizenzen → nicht startberechtigt)
     """
     event_id = event.id
 
@@ -679,9 +681,10 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
     if event.organiser_club and event.organiser_club.email:
         reply_to = event.organiser_club.email
 
-    name_changes:    list[str] = []
-    class_emails:    list[str] = []
-    inactive_licenses: list[str] = []
+    name_changes:        list[str] = []
+    class_emails:        list[str] = []
+    club_mismatch_emails: list[str] = []
+    inactive_licenses:   list[str] = []
 
     # Club-mismatch Sammlung (wie Multi-Event)
     club_mismatch_by_handler: dict[int, dict] = {}
@@ -870,9 +873,9 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
 
     # Club-Mismatch-Mails versenden
     cm_emails = _send_club_mismatch_emails(club_mismatch_by_handler, [event], [event.id])
-    class_emails.extend(cm_emails)
+    club_mismatch_emails.extend(cm_emails)
 
-    return name_changes, class_emails, inactive_licenses
+    return name_changes, class_emails, club_mismatch_emails, inactive_licenses
 
 
 @club_bp.post("/lizenzcheck-multi")
@@ -910,7 +913,7 @@ def club_lizenzcheck_multi():
 		flash(_("Bitte TKAMO-Ergebnis einfügen."), "warning")
 		return redirect(url_for("club.dashboard"))
 
-	name_changes, class_emails, inactive_licenses = _parse_and_apply_tkamo_multi(events, report_text)
+	name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo_multi(events, report_text)
 
 	# Speichere Lizenzcheck für alle Events
 	for event in events:
@@ -924,6 +927,7 @@ def club_lizenzcheck_multi():
 		report_text=report_text,
 		name_changes=name_changes,
 		class_emails=class_emails,
+		club_mismatch_emails=club_mismatch_emails,
 		inactive_licenses=inactive_licenses,
 	)
 
@@ -942,7 +946,7 @@ def event_lizenzcheck(event_id):
         flash(_("Bitte TKAMO-Ergebnis einfügen."), "warning")
         return redirect(url_for("club.event_detail", event_id=event_id))
 
-    name_changes, class_emails, inactive_licenses = _parse_and_apply_tkamo(event, report_text)
+    name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo(event, report_text)
 
     event.lizenzcheck_done_at = datetime.utcnow()
     event.lizenzcheck_report  = report_text
@@ -954,6 +958,7 @@ def event_lizenzcheck(event_id):
         report_text=report_text,
         name_changes=name_changes,
         class_emails=class_emails,
+        club_mismatch_emails=club_mismatch_emails,
         inactive_licenses=inactive_licenses,
     )
 

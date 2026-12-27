@@ -31,12 +31,24 @@ Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `refe
       Kl.2 09:35/Kl.3 12:50, 127 Empfänger). `event_schedule_info.py`, 3 Tests grün.
 - [ ] **Massenmail scharf schalten:** `ENABLE_ORGANIZER_BULK_EMAIL=1` in Prod + kontrollierter
       Erst-Versand (kleines/Test-Event) bevor an ein 100+-Event (Budget 300/Tag beachten).
-- [ ] Klassenwechsel-Mail (routes_lizenzcheck) ebenfalls auf den Proxy (mailer) umstellen (Chris-Wunsch).
-      Heute sendet sie noch direkt per flask_mail Message.
+- [x] Klassenwechsel-Mail (routes_lizenzcheck) auf Proxy (mailer) umgestellt — beide Varianten
+      (Single + Multi), idem-Keys + Tags. Unused flask_mail/mail-Imports entfernt.
+- [x] **Lizenzcheck Verein-Mismatch-Benachrichtigung DEPLOYED** (`f8c336b`, Migr. `clubmismatch01`):
+      TKAMO-„stimmt nicht mit Hundeführer überein"-Zeile → Mail an HF (1x/Email, alle Hunde gebündelt),
+      2 Buttons (TKAMO aktualisiert → Flag / Portal anpassen → Link). Flag `club_mismatch_acknowledged`
+      (filterbar). Beide Parser-Pfade. Memory `reference_lizenzcheck_club_mismatch`.
+- [x] TKAMO-Verein-Hinweis im Anmeldeformular (event_detail Quick-Add) ergänzt (`1284deb`).
+- [ ] **Club-Mismatch + Klassenwechsel-Mails i18n DE/FR/EN** (Chris: ALLE Mails dreisprachig).
+      Muster: registration_confirmation.html (adaptiv). Aktuell nur Deutsch.
+- [ ] **Club-Mismatch Nachcheck/Filter-UI** im Veranstalter-Panel (offene
+      `club_mismatch_acknowledged=False`-Fälle listen).
+- [ ] **Veranstalter-Management im AdminPortal** prüfen/vervollständigen (Anlegen/Bearbeiten/Club-
+      Zuordnung). Aktuell nicht dringend (nur SwissDogarena/Aarental). Memory `reference_organiser_management`.
 - [ ] Self-Service-Anmeldung für normale Konten öffnen (heute superadmin-only bei echten Turnieren,
       nur `is_test=True` offen) — Produktentscheid, s. Block „Self-Service-Anmeldung testen" unten.
-- [ ] Optional: Deploy-Script härten (`flask db current` == `heads` prüfen, laut fehlschlagen),
-      damit ein stiller Migrations-Fehler nicht nochmal unbemerkt bleibt.
+- [ ] **Deploy-Script härten** (DRINGLICHER nach 27.12.-Incident: Multi-Head ließ neue Migration still
+      aus → Massen-500): `flask db current` == `heads` prüfen, laut fehlschlagen; nach Deploy mit neuer
+      Migration IMMER `flask db upgrade heads` + 500er-Check.
 
 ## Session 2026-12-26 (Teil 2) — WMQ-MVP + Veranstalter Phase B
 Details Memory: `project_tkamo_wm_quali`, `organiser-model-phase-ab`, `reference_agilityportal_supervisord_logs`.
