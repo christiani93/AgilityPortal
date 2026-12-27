@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ meta.label }} – {{ _('Benachrichtigung') }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h1>📧 {{ meta.label }}-Benachrichtigung</h1>
+  <p class="text-muted">{{ event.name }} — {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card text-center"><div class="card-body">
+        <h6 class="card-title">{{ _('Empfänger (bestätigt)') }}</h6>
+        <h3>{{ recipient_count }}</h3>
+        <div class="form-text">{{ _('Nur bestätigte Anmeldungen dieses Events.') }}</div>
+      </div></div>
+    </div>
+    <div class="col-md-8">
+      <div class="card"><div class="card-body">
+        <h6 class="card-title">{{ _('Automatischer Link in der Mail') }}</h6>
+        <a href="{{ link }}" target="_blank">{{ link }}</a>
+        <div class="mt-2">
+          {% if public_ok %}
+            <span class="badge bg-success">✓ {{ meta.public_label }} {{ _('ist öffentlich') }}</span>
+          {% else %}
+            <span class="badge bg-danger">⚠ {{ meta.public_label }} {{ _('ist NICHT öffentlich') }}</span>
+            <div class="form-text text-danger">{{ _('Der Mail-Link funktioniert erst, wenn die Seite öffentlich geschaltet ist.') }}</div>
+          {% endif %}
+          {% if not numbers_ready %}
+            <div><span class="badge bg-warning text-dark">⚠ {{ _('Startnummern noch nicht vergeben') }}</span></div>
+          {% endif %}
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  {% if kind == 'schedule' %}
+  <div class="alert alert-info">
+    {{ _('Jeder Empfänger erhält zusätzlich die erste Briefing-Zeit seiner Klasse (individuell berechnet). Unten eine Beispiel-Vorschau.') }}
+  </div>
+  {% endif %}
+
+  <h5>{{ _('Vorschau der E-Mail') }}</h5>
+  <iframe srcdoc="{{ preview_html|e }}" style="width:100%; height:520px; border:1px solid #ddd; border-radius:6px; background:#fff"></iframe>
+
+  <form method="post" action="{{ url_for('club.event_notify_send', event_id=event.id, kind=kind) }}" class="mt-3 d-flex gap-2">
+    <button type="submit" class="btn btn-success"
+            {% if not public_ok or not numbers_ready %}disabled title="{{ _('Erst öffentlich schalten / Startnummern vergeben') }}"{% endif %}
+            onclick="return confirm('{{ _('An %(n)d Empfänger senden?')|format(n=recipient_count) }}')">
+      ✓ {{ _('Freigeben & an %(n)d Empfänger senden')|format(n=recipient_count) }}
+    </button>
+    <a href="{{ url_for('club.event_detail', event_id=event.id) }}" class="btn btn-secondary">{{ _('Abbrechen') }}</a>
+  </form>
+
+  <p class="text-muted mt-3" style="font-size:12px">
+    {{ _('Versand gedrosselt (1 Mail/Sek.) über den zentralen Mail-Dienst. Bei erschöpftem Tagesbudget stoppt der Versand automatisch — bereits versendete Empfänger werden beim erneuten Senden nicht doppelt benachrichtigt.') }}
+  </p>
+</div>
+{% endblock %}

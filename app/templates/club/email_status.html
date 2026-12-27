@@ -31,6 +31,12 @@
         ✅ {{ _('Versand abgeschlossen.') }}
         <span id="done-summary"></span>
       </div>
+
+      <div id="paused-box" class="alert alert-warning mt-3" style="display:none">
+        ⏸ <strong>{{ _('Versand pausiert.') }}</strong>
+        <span id="paused-reason"></span><br>
+        <span class="small">{{ _('Erneut senden (z.B. morgen) setzt nur bei den noch nicht benachrichtigten Empfängern fort.') }}</span>
+      </div>
     </div>
   </div>
 
@@ -59,7 +65,15 @@ function poll() {
 
       if (data.done) {
         document.getElementById('progress-bar').classList.remove('progress-bar-animated');
-        document.getElementById('done-box').style.display = 'block';
+        if (data.paused) {
+          var pb = document.getElementById('paused-box');
+          pb.style.display = 'block';
+          document.getElementById('paused-reason').textContent = ' ' + (data.reason || '');
+          document.getElementById('progress-bar').classList.remove('bg-success');
+          document.getElementById('progress-bar').classList.add('bg-warning');
+        } else {
+          document.getElementById('done-box').style.display = 'block';
+        }
         document.getElementById('done-summary').textContent =
           ` ${sent} {{ _('gesendet') }}, ${failed} {{ _('fehlgeschlagen') }}.`;
       } else {

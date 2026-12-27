@@ -132,6 +132,8 @@ class BulkEmailJob:
         self.sent    = 0
         self.failed  = 0
         self.done    = False
+        self.paused  = False
+        self.reason  = None
         self._lock   = threading.Lock()
 
     def record_sent(self):
@@ -141,6 +143,15 @@ class BulkEmailJob:
     def record_failed(self):
         with self._lock:
             self.failed += 1
+
+    def pause(self, reason: str):
+        """Versand vorzeitig beenden (z.B. Tagesbudget erschöpft). Der Rest kann
+        später erneut angestoßen werden — bereits gesendete Empfänger werden durch
+        den Idempotency-Key nicht doppelt beschickt."""
+        with self._lock:
+            self.paused = True
+            self.reason = reason
+            self.done = True
 
     def finish(self):
         with self._lock:
@@ -154,7 +165,119 @@ class BulkEmailJob:
                 "sent":   self.sent,
                 "failed": self.failed,
                 "done":   self.done,
+                "paused": self.paused,
+                "reason": self.reason,
             }
+
+
+def _run_notification_job(app, event, recipients, subject, render_fn,
+                          tags, idem_fn, reply_to) -> "BulkEmailJob":
+    """Generischer Hintergrund-Versand für Event-Benachrichtigungen.
+
+    - render_fn(recipient) -> fertiges HTML (pro Empfänger, z.B. mit Briefing-Zeit)
+    - idem_fn(recipient) -> stabiler Idempotency-Key (ermöglicht „morgen weiter")
+    - 1 Mail/Sekunde; stoppt sauber bei Budget-Erschöpfung (429) oder mehreren
+      Zustellfehlern in Folge (z.B. 502 an einem Massenmail-Tag → Newsletter-Budget).
+    """
+    job = BulkEmailJob(total=len(recipients))
+
+    def _worker():
+        with app.app_context():
+            from app.services import mailer
+            from app.services.mailer import MailBudgetExceeded
+            consecutive_fail = 0
+            n = len(recipients)
+            for i, rec in enumerate(recipients):
+                try:
+                    html = render_fn(rec)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("notify: Render-Fehler für %s: %s", rec.get("email"), exc)
+                    job.record_failed()
+                    continue
+                try:
+                    ok = mailer.send_email(
+                        to=rec["email"], subject=subject, html=html,
+                        reply_to=reply_to, to_name=rec.get("name"),
+                        tags=tags, idempotency_key=idem_fn(rec),
+                    )
+                except MailBudgetExceeded:
+                    job.pause("Tages-Mailbudget erschöpft — bitte morgen erneut senden "
+                              "(bereits versendete Empfänger werden nicht doppelt beschickt).")
+                    return
+                if ok:
+                    job.record_sent()
+                    consecutive_fail = 0
+                else:
+                    job.record_failed()
+                    consecutive_fail += 1
+                    if consecutive_fail >= 5:
+                        job.pause("Mehrere Zustellfehler in Folge (evtl. Budget/Brevo) — "
+                                  "bitte später erneut senden.")
+                        return
+                if i < n - 1:
+                    time.sleep(1)
+            job.finish()
+            log.info("notify '%s' fertig: %d gesendet, %d fehlgeschlagen",
+                     subject, job.sent, job.failed)
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return job
+
+
+def _event_reply_to(event):
+    if event.organiser_club and event.organiser_club.email:
+        return event.organiser_club.email
+    return None
+
+
+def send_startnumbers_notification(event, app) -> "BulkEmailJob":
+    """Benachrichtigt alle BESTÄTIGTEN Teilnehmer dieses Events über die Startnummern,
+    mit automatischem Link zur öffentlichen Startliste."""
+    from app.services.event_schedule_info import confirmed_recipients, public_startlist_url
+
+    recipients = confirmed_recipients(event)
+    startlist_url = public_startlist_url(event)
+    reply_to = _event_reply_to(event)
+    subject = f"Startnummern / Numéros de départ – {event.name}"
+
+    def _render(_rec):
+        return render_template("email/startnumbers_notification.html",
+                               event=event, startlist_url=startlist_url)
+
+    def _idem(rec):
+        return f"evt-{event.id}-startnumbers-{rec['email'].strip().lower()}"
+
+    return _run_notification_job(app, event, recipients, subject, _render,
+                                 ["agilityportal", "startnumbers"], _idem, reply_to)
+
+
+def send_schedule_notification(event, app) -> "BulkEmailJob":
+    """Benachrichtigt alle BESTÄTIGTEN Teilnehmer über den Zeitplan, mit Link zum
+    Ablaufplan UND — pro Empfänger — der ersten Briefing-Zeit seiner Klasse(n)."""
+    from app.services.event_schedule_info import (confirmed_recipients,
+                                                  public_schedule_url,
+                                                  first_briefing_times_by_class)
+
+    recipients = confirmed_recipients(event)
+    schedule_url = public_schedule_url(event)
+    briefings = first_briefing_times_by_class(event)  # {class_level: "HH:MM"}
+    reply_to = _event_reply_to(event)
+    subject = f"Zeitplan & Briefing / Horaire – {event.name}"
+
+    def _render(rec):
+        # Früheste Briefing-Zeit über alle Klassen dieses Empfängers
+        times = sorted(briefings[c] for c in rec.get("class_levels", set())
+                       if c in briefings)
+        first_briefing = times[0] if times else None
+        return render_template("email/schedule_notification.html",
+                               event=event, schedule_url=schedule_url,
+                               first_briefing=first_briefing)
+
+    def _idem(rec):
+        return f"evt-{event.id}-schedule-{rec['email'].strip().lower()}"
+
+    return _run_notification_job(app, event, recipients, subject, _render,
+                                 ["agilityportal", "schedule"], _idem, reply_to)
 
 
 def send_bulk_email(event, subject: str, body_text: str,

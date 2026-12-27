@@ -5084,3 +5084,101 @@ def event_bulk_email_status_json(event_id, job_id):
     if not job:
         return jsonify({"error": "not found"}), 404
     return jsonify(job.status)
+
+
+# ---------------------------------------------------------------------------
+# Event-Benachrichtigungen: Startnummern / Zeitplan (Vorschau → Freigabe → Versand)
+# Empfänger = NUR bestätigte Anmeldungen DIESES Events. Auto-Links. Zeitplan-Mail
+# enthält pro Empfänger die erste Briefing-Zeit seiner Klasse.
+# ---------------------------------------------------------------------------
+
+_NOTIFY_KINDS = {
+    "startnumbers": {"label": "Startnummern", "public_flag": "startlist_public",
+                     "public_label": "Startliste"},
+    "schedule":     {"label": "Zeitplan", "public_flag": "schedule_public",
+                     "public_label": "Zeitplan"},
+}
+
+
+def _notify_prepare(event_id, kind):
+    """Gemeinsame Guards + Kontext für Preview/Send. Gibt (event, meta) zurück."""
+    if not current_app.config.get("ORGANIZER_BULK_EMAIL_ENABLED"):
+        abort(404)
+    if kind not in _NOTIFY_KINDS:
+        abort(404)
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    return event, _NOTIFY_KINDS[kind]
+
+
+@club_bp.get("/events/<int:event_id>/notify/<kind>")
+@login_required
+def event_notify_preview(event_id, kind):
+    """Vorschau der Benachrichtigung + Empfängerzahl, mit Freigabe-Button."""
+    event, meta = _notify_prepare(event_id, kind)
+    from app.services.event_schedule_info import (
+        confirmed_recipients, public_startlist_url, public_schedule_url,
+        first_briefing_times_by_class)
+
+    recipients = confirmed_recipients(event)
+    public_ok = bool(getattr(event, meta["public_flag"], False))
+    numbers_ready = event.start_numbers_generated_at is not None
+
+    if kind == "startnumbers":
+        link = public_startlist_url(event)
+        preview_html = render_template("email/startnumbers_notification.html",
+                                       event=event, startlist_url=link)
+    else:
+        link = public_schedule_url(event)
+        briefings = first_briefing_times_by_class(event)
+        sample = sorted(briefings.values())[0] if briefings else None
+        preview_html = render_template("email/schedule_notification.html",
+                                       event=event, schedule_url=link,
+                                       first_briefing=sample)
+
+    return render_template(
+        "club/notify_preview.html",
+        event=event, kind=kind, meta=meta,
+        recipient_count=len(recipients),
+        link=link, public_ok=public_ok, numbers_ready=numbers_ready,
+        preview_html=preview_html,
+    )
+
+
+@club_bp.post("/events/<int:event_id>/notify/<kind>")
+@login_required
+def event_notify_send(event_id, kind):
+    """Freigabe → startet den Benachrichtigungs-Versand im Hintergrund."""
+    import uuid
+    event, meta = _notify_prepare(event_id, kind)
+    from app.services.event_schedule_info import confirmed_recipients
+    from app.services import email_service
+
+    # Der gemailte Link muss funktionieren → Ziel-Seite muss öffentlich sein.
+    if not getattr(event, meta["public_flag"], False):
+        flash(_("Bitte zuerst die %(what)s öffentlich schalten — sonst führt der "
+                "Mail-Link ins Leere.", what=meta["public_label"]), "warning")
+        return redirect(url_for("club.event_notify_preview", event_id=event_id, kind=kind))
+
+    if kind in ("startnumbers", "schedule") and event.start_numbers_generated_at is None:
+        flash(_("Startnummern sind noch nicht vergeben."), "warning")
+        return redirect(url_for("club.event_notify_preview", event_id=event_id, kind=kind))
+
+    recipients = confirmed_recipients(event)
+    if not recipients:
+        flash(_("Keine bestätigten Teilnehmer — keine Empfänger."), "warning")
+        return redirect(url_for("club.event_notify_preview", event_id=event_id, kind=kind))
+
+    app_obj = current_app._get_current_object()
+    if kind == "startnumbers":
+        job = email_service.send_startnumbers_notification(event, app_obj)
+    else:
+        job = email_service.send_schedule_notification(event, app_obj)
+
+    job_id = uuid.uuid4().hex
+    _bulk_jobs[job_id] = job
+    flash(_("Versand gestartet: %(n)d Empfänger · Job-ID: %(id)s",
+            n=job.total, id=job_id[:8]), "info")
+    return redirect(url_for("club.event_bulk_email_status", event_id=event_id, job_id=job_id))

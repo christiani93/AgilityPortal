@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 14px; color: #222; background: #f8f8f8; margin: 0; padding: 0; }
+    .wrapper { max-width: 620px; margin: 30px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .header { background: #1a5276; color: #fff; padding: 24px 32px; }
+    .header h1 { margin: 0; font-size: 20px; }
+    .header p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+    .section { padding: 24px 32px; border-bottom: 1px solid #eee; }
+    .section:last-child { border-bottom: none; }
+    .lang-label { font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .briefing { background: #eafaf1; border-left: 4px solid #27ae60; padding: 10px 16px; border-radius: 4px; margin: 10px 0; font-size: 15px; }
+    .btn { display: inline-block; background: #1a5276; color: #fff !important; text-decoration: none; padding: 11px 22px; border-radius: 5px; font-weight: bold; margin: 8px 0; }
+    .footer { background: #f0f0f0; padding: 14px 32px; font-size: 11px; color: #999; text-align: center; }
+    .divider { border: none; border-top: 2px dashed #ddd; margin: 0; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header">
+    <h1>{{ event.name }}</h1>
+    <p>{{ event.location }} &nbsp;·&nbsp; {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
+  </div>
+
+  <div class="section">
+    <div class="lang-label">Deutsch</div>
+    <p>Der <strong>Ablaufplan</strong> für «{{ event.name }}» ist bereit.</p>
+    {% if first_briefing %}
+    <div class="briefing">🕑 Erstes Briefing deiner Klasse: <strong>ca. {{ first_briefing }} Uhr</strong></div>
+    <p style="font-size:12px;color:#777">Richtzeit laut Zeitplan — bitte rechtzeitig vor Ort sein; Verschiebungen möglich.</p>
+    {% endif %}
+    <p><a class="btn" href="{{ schedule_url }}">Ablaufplan ansehen</a></p>
+    <p style="font-size:12px;color:#777">{{ schedule_url }}</p>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="lang-label">Français</div>
+    <p>L’<strong>horaire</strong> pour «&nbsp;{{ event.name }}&nbsp;» est disponible.</p>
+    {% if first_briefing %}
+    <div class="briefing">🕑 Premier briefing de votre classe&nbsp;: <strong>env. {{ first_briefing }}</strong></div>
+    {% endif %}
+    <p><a class="btn" href="{{ schedule_url }}">Voir l’horaire</a></p>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="lang-label">English</div>
+    <p>The <strong>schedule</strong> for “{{ event.name }}” is ready.</p>
+    {% if first_briefing %}
+    <div class="briefing">🕑 First briefing of your class: <strong>approx. {{ first_briefing }}</strong></div>
+    {% endif %}
+    <p><a class="btn" href="{{ schedule_url }}">View schedule</a></p>
+  </div>
+
+  <div class="footer">
+    {{ event.name }} &nbsp;·&nbsp; AgilityPortal &nbsp;·&nbsp;
+    Automatische Nachricht / Message automatique / Automated message.
+  </div>
+</div>
+</body>
+</html>

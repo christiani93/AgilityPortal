@@ -689,6 +689,22 @@
   </div>
 </div>
 
+{# ── Benachrichtigungen (Startnummern / Zeitplan) mit Vorschau → Freigabe ─────── #}
+{% if organizer_bulk_email_enabled and registrations is defined and registrations %}
+<div class="card mb-4">
+  <div class="card-header">📣 {{ _('Benachrichtigungen an bestätigte Teilnehmer') }}</div>
+  <div class="card-body">
+    <p class="text-muted small mb-2">{{ _('Mail mit automatischem Link. Vorschau vor dem Versand.') }}</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('club.event_notify_preview', event_id=event.id, kind='startnumbers') }}"
+         class="btn btn-sm btn-outline-primary">🔢 {{ _('Startnummern verschicken') }}</a>
+      <a href="{{ url_for('club.event_notify_preview', event_id=event.id, kind='schedule') }}"
+         class="btn btn-sm btn-outline-primary">🕑 {{ _('Zeitplan verschicken') }}</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {# ── Sammelmail ────────────────────────────────────────────────────────────── #}
 {# Vorerst ausgeblendet (schnellerer Rollout der Veranstalter-Umgebung) — Flag:
    ORGANIZER_BULK_EMAIL_ENABLED, siehe app/__init__.py. #}
