@@ -25,7 +25,7 @@ from itsdangerous import URLSafeSerializer, BadSignature
 
 from app.extensions import db
 from app.ioc_codes import IOC_COUNTRIES
-from app.models import Dog, Event, LicenseKind, Registration, RegistrationStatus, User, split_events_upcoming_past
+from app.models import Dog, Event, LicenseKind, Person, Registration, RegistrationStatus, User, split_events_upcoming_past
 from .routes import club_bp, _assert_event_access
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
