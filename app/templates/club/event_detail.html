@@ -1057,6 +1057,9 @@
             <option value="{{ club.vereinsnummer }}">{{ club.name }}</option>
             {% endfor %}
           </datalist>
+          <small class="form-text text-muted d-block mt-1">
+            💡 {{ _('Hinweis: Der Verein muss auch im TKAMO-Dashboard unter Profil → Adressdaten → Verein eingetragen sein.') }}
+          </small>
         </div>
         {% if event.allows_bitches_in_season %}
         <div class="col-6 col-md-2 d-flex align-items-center pt-3">
