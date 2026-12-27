@@ -382,12 +382,12 @@ def _send_club_mismatch_emails(club_mismatch_by_handler: dict, events: list, eve
 			for dog_data in cm_data["dogs"]:
 				dog = db.session.get(Dog, dog_data["dog_id"])
 				if dog:
-					reg = db.session.execute(
-						db.select(Registration).filter_by(dog_id=dog.id, event_id=event_ids_for_dog[0])
-					).scalar_one_or_none()
-					club_name = ""
-					if reg and reg.event and reg.event.organiser_club:
-						club_name = reg.event.organiser_club.name
+					# Club-Name aus Vereinsnummer (nicht Veranstalter!)
+					club_number = dog_data["club_number"]
+					club = db.session.execute(
+						db.select(Club).filter_by(vereinsnummer=club_number)
+					).scalar_one_or_none() if club_number else None
+					club_name = club.name if club else (club_number or "")
 					dogs_with_clubs.append({
 						"dog_name": dog_data["dog_name"],
 						"license_no": dog_data["license_no"],
@@ -511,24 +511,40 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str, test_mode: bool
 			inactive_licenses.append(f"⛔ Inaktive Lizenz {license_no} — nicht startberechtigt!")
 			continue
 
-		# Falsche Klasse → Multi-Event-Token generieren
+		# Falsche Klasse → Multi-Event-Token generieren (flexibel parsen)
 		if 'Klasse im System' in line:
 			m_cls = re.search(
-				r'Lizenz\s+(\S+).*?Klasse im System:\s*([SMIL])(\d)',
+				r'Lizenz\s+([^\s.]+(?:\s+\S+)?).*?Klasse im System:\s*(\S+)',
 				line, re.IGNORECASE
 			)
 		else:
 			m_cls = None
 		if m_cls and 'Klasse im System' in line:
-			license_no  = m_cls.group(1).rstrip('.')
-			sys_cat_raw = m_cls.group(2).upper()
-			sys_cls     = int(m_cls.group(3))
-			sys_cat     = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+			license_no = m_cls.group(1).rstrip('.')
+			sys_code = m_cls.group(2).upper()
 
-			m_imp = re.search(r'Klasse im Import:\s*([SMIL])(\d)', line, re.IGNORECASE)
+			# Versuche sys_code zu parsen: entweder "L1" oder "LA" etc.
+			m_sys = re.match(r'([SMIL])(\d)', sys_code)
+			if m_sys:
+				sys_cat_raw = m_sys.group(1)
+				sys_cls = int(m_sys.group(2))
+				sys_cat = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+			else:
+				# Fallback: Ganzer Code ist Kategorie (für alternative Formate)
+				sys_cat = sys_code
+				sys_cls = 0
+
+			# Import-Klasse aus der Zeile lesen (flexibel)
+			m_imp = re.search(r'Klasse im Import:\s*(\S+)', line, re.IGNORECASE)
 			if m_imp:
-				imp_cat = _CAT_FROM_CODE.get(m_imp.group(1).upper(), m_imp.group(1).upper())
-				imp_cls = int(m_imp.group(2))
+				imp_code = m_imp.group(1).upper()
+				m_imp_parse = re.match(r'([SMIL])(\d)', imp_code)
+				if m_imp_parse:
+					imp_cat = _CAT_FROM_CODE.get(m_imp_parse.group(1), m_imp_parse.group(1))
+					imp_cls = int(m_imp_parse.group(2))
+				else:
+					imp_cat = imp_code
+					imp_cls = 0
 			else:
 				imp_cat, imp_cls = sys_cat, sys_cls
 
@@ -744,23 +760,39 @@ def _parse_and_apply_tkamo(event, report_text: str, test_mode: bool = False) -> 
 
         # ── Falsche Klasse → Mail mit Bestätigungs-Links ─────────────────────
         if 'Klasse im System' in line:
+            # Flexible Regex: Lizenz kann mehrere Wörter sein, Klasse wird flexibel geparst
             m_cls = re.search(
-                r'Lizenz\s+(\S+).*?Klasse im System:\s*([SMIL])(\d)',
+                r'Lizenz\s+([^\s.]+(?:\s+\S+)?).*?Klasse im System:\s*(\S+)',
                 line, re.IGNORECASE
             )
         else:
             m_cls = None
         if m_cls and 'Klasse im System' in line:
-            license_no  = m_cls.group(1).rstrip('.')
-            sys_cat_raw = m_cls.group(2).upper()
-            sys_cls     = int(m_cls.group(3))
-            sys_cat     = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+            license_no = m_cls.group(1).rstrip('.')
+            sys_code = m_cls.group(2).upper()
 
-            # Import-Klasse aus der Zeile lesen
-            m_imp = re.search(r'Klasse im Import:\s*([SMIL])(\d)', line, re.IGNORECASE)
+            # Versuche sys_code zu parsen: entweder "L1" oder "LA" etc.
+            m_sys = re.match(r'([SMIL])(\d)', sys_code)
+            if m_sys:
+                sys_cat_raw = m_sys.group(1)
+                sys_cls = int(m_sys.group(2))
+                sys_cat = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+            else:
+                # Fallback: Ganzer Code ist Kategorie (für alternative Formate)
+                sys_cat = sys_code
+                sys_cls = 0
+
+            # Import-Klasse aus der Zeile lesen (flexibel)
+            m_imp = re.search(r'Klasse im Import:\s*(\S+)', line, re.IGNORECASE)
             if m_imp:
-                imp_cat = _CAT_FROM_CODE.get(m_imp.group(1).upper(), m_imp.group(1).upper())
-                imp_cls = int(m_imp.group(2))
+                imp_code = m_imp.group(1).upper()
+                m_imp_parse = re.match(r'([SMIL])(\d)', imp_code)
+                if m_imp_parse:
+                    imp_cat = _CAT_FROM_CODE.get(m_imp_parse.group(1), m_imp_parse.group(1))
+                    imp_cls = int(m_imp_parse.group(2))
+                else:
+                    imp_cat = imp_code
+                    imp_cls = 0
             else:
                 imp_cat, imp_cls = sys_cat, sys_cls
 
