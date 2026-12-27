@@ -25,7 +25,7 @@ from itsdangerous import URLSafeSerializer, BadSignature
 
 from app.extensions import db
 from app.ioc_codes import IOC_COUNTRIES
-from app.models import Dog, Event, LicenseKind, Person, Registration, RegistrationStatus, User, split_events_upcoming_past
+from app.models import Club, Dog, Event, LicenseKind, Person, Registration, RegistrationStatus, User, split_events_upcoming_past
 from .routes import club_bp, _assert_event_access
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
@@ -523,25 +523,34 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str, test_mode: bool
 			license_no = m_cls.group(1).rstrip('.')
 			sys_code = m_cls.group(2).upper()
 
-			# Versuche sys_code zu parsen: entweder "L1" oder "LA" etc.
-			m_sys = re.match(r'([SMIL])(\d)', sys_code)
+			# Versuche sys_code zu parsen: "L1" (Kategorie+Klasse) oder "LA" (Kategorie+Level) etc.
+			m_sys = re.match(r'([SMIL])(\d|[A-Z])', sys_code)
 			if m_sys:
 				sys_cat_raw = m_sys.group(1)
-				sys_cls = int(m_sys.group(2))
 				sys_cat = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+				level_code = m_sys.group(2)
+				# Versuche zu parsen: Ziffer = Klasse, Buchstabe = Level
+				try:
+					sys_cls = int(level_code)
+				except ValueError:
+					sys_cls = 0  # Buchstabe: kein numerisches Level
 			else:
 				# Fallback: Ganzer Code ist Kategorie (für alternative Formate)
 				sys_cat = sys_code
 				sys_cls = 0
 
-			# Import-Klasse aus der Zeile lesen (flexibel)
+			# Import-Klasse aus der Zeile lesen (flexibel: "L1" oder "LA" etc.)
 			m_imp = re.search(r'Klasse im Import:\s*(\S+)', line, re.IGNORECASE)
 			if m_imp:
 				imp_code = m_imp.group(1).upper()
-				m_imp_parse = re.match(r'([SMIL])(\d)', imp_code)
+				m_imp_parse = re.match(r'([SMIL])(\d|[A-Z])', imp_code)
 				if m_imp_parse:
 					imp_cat = _CAT_FROM_CODE.get(m_imp_parse.group(1), m_imp_parse.group(1))
-					imp_cls = int(m_imp_parse.group(2))
+					level_code = m_imp_parse.group(2)
+					try:
+						imp_cls = int(level_code)
+					except ValueError:
+						imp_cls = 0
 				else:
 					imp_cat = imp_code
 					imp_cls = 0
@@ -771,12 +780,17 @@ def _parse_and_apply_tkamo(event, report_text: str, test_mode: bool = False) -> 
             license_no = m_cls.group(1).rstrip('.')
             sys_code = m_cls.group(2).upper()
 
-            # Versuche sys_code zu parsen: entweder "L1" oder "LA" etc.
-            m_sys = re.match(r'([SMIL])(\d)', sys_code)
+            # Versuche sys_code zu parsen: "L1" (Kategorie+Klasse) oder "LA" (Kategorie+Level) etc.
+            m_sys = re.match(r'([SMIL])(\d|[A-Z])', sys_code)
             if m_sys:
                 sys_cat_raw = m_sys.group(1)
-                sys_cls = int(m_sys.group(2))
                 sys_cat = _CAT_FROM_CODE.get(sys_cat_raw, sys_cat_raw)
+                level_code = m_sys.group(2)
+                # Versuche zu parsen: Ziffer = Klasse, Buchstabe = Level
+                try:
+                    sys_cls = int(level_code)
+                except ValueError:
+                    sys_cls = 0  # Buchstabe: kein numerisches Level
             else:
                 # Fallback: Ganzer Code ist Kategorie (für alternative Formate)
                 sys_cat = sys_code
