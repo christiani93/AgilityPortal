@@ -58,6 +58,20 @@ def _decode_confirm_token(token: str) -> dict | None:
         return None
 
 
+def _make_club_mismatch_token(event_ids: list[int], handler_id: int, action: str) -> str:
+	"""Token für Club-Mismatch-Bestätigung.
+	action: 'tkamo_updated' oder 'portal_adjust'"""
+	data = {"event_ids": event_ids, "handler_id": handler_id, "action": action}
+	return _get_serializer().dumps(data)
+
+
+def _decode_club_mismatch_token(token: str) -> dict | None:
+	try:
+		return _get_serializer().loads(token)
+	except BadSignature:
+		return None
+
+
 _LIZENZCHECK_STATUSES = (
     RegistrationStatus.PENDING,
     RegistrationStatus.CONFIRMED,
@@ -351,6 +365,69 @@ def club_lizenzcheck_multi_csv():
 
 # ── 2. TKAMO-Antwort verarbeiten ─────────────────────────────────────────────
 
+def _send_club_mismatch_emails(club_mismatch_by_handler: dict, events: list, event_ids: list) -> list:
+	"""Versendet Club-Mismatch-Benachrichtigungen und gibt Status-Meldungen zurück."""
+	status_msgs = []
+	for handler_id, cm_data in club_mismatch_by_handler.items():
+		handler = cm_data["handler"]
+		if not handler or not handler.email:
+			continue
+		try:
+			from app.services import mailer
+			handler_name = f"{handler.first_name} {handler.last_name}".strip() or handler.email
+			event_ids_for_dog = sorted(list(cm_data["event_ids"]))
+
+			dogs_with_clubs = []
+			for dog_data in cm_data["dogs"]:
+				dog = db.session.get(Dog, dog_data["dog_id"])
+				if dog:
+					reg = db.session.execute(
+						db.select(Registration).filter_by(dog_id=dog.id, event_id=event_ids_for_dog[0])
+					).scalar_one_or_none()
+					club_name = ""
+					if reg and reg.event and reg.event.organiser_club:
+						club_name = reg.event.organiser_club.name
+					dogs_with_clubs.append({
+						"dog_name": dog_data["dog_name"],
+						"license_no": dog_data["license_no"],
+						"club_number": dog_data["club_number"],
+						"club_name": club_name,
+					})
+
+			token_tkamo = _make_club_mismatch_token(event_ids_for_dog, handler_id, "tkamo_updated")
+			url_confirm_tkamo = url_for("club.lizenzcheck_confirm_club_mismatch", token=token_tkamo, action="tkamo", _external=True)
+			url_portal_edit = url_for("club.event_detail", event_id=event_ids_for_dog[0], _anchor="ap-quick-add", _external=True)
+
+			html = render_template(
+				"email/club_mismatch_notification.html",
+				handler_name=handler_name,
+				dogs=dogs_with_clubs,
+				url_confirm_tkamo=url_confirm_tkamo,
+				url_portal_edit=url_portal_edit,
+			)
+			subject = "Verein-Nichtübereinstimmung / Discordance d'association"
+			idem_key = f"lic-club-mismatch-{handler_id}-{'-'.join(str(eid) for eid in event_ids_for_dog)}"
+			reply_to = events[0].organiser_club.email if events[0].organiser_club else None
+
+			ok = mailer.send_email(
+				to=handler.email, subject=subject, html=html,
+				reply_to=reply_to, to_name=handler_name,
+				tags=["agilityportal", "lizenzcheck", "club_mismatch"],
+				idempotency_key=idem_key,
+			)
+			if ok:
+				status_msgs.append(
+					f"📧 Club-Mismatch-Mail gesendet an {handler.email} — "
+					f"{len(dogs_with_clubs)} Hund(e)"
+				)
+			else:
+				status_msgs.append(f"⚠️ Club-Mismatch-Mail-Fehler für {handler.email}")
+			time.sleep(0.5)
+		except Exception as exc:
+			status_msgs.append(f"⚠️ Club-Mismatch-Mail-Fehler: {exc}")
+	return status_msgs
+
+
 def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, list, list]:
 	"""
 	Parst TKAMO-Text für mehrere Events zusammen.
@@ -375,12 +452,48 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 	class_emails: list[str] = []
 	inactive_licenses: list[str] = []
 
+	# Sammle club-mismatch Fälle pro Handler
+	club_mismatch_by_handler: dict[int, dict] = {}  # handler_id → {dog_ids, event_ids, ...}
+
 	for line in report_text.splitlines():
 		line = line.strip()
 		if not line:
 			continue
 
+		# ── Club-Mismatch: "Verein ... stimmt auf Zeile N nicht mit Hundeführer überein" ───
 		if re.search(r'nicht mit Hundeführer überein', line, re.IGNORECASE):
+			m_row = re.search(r'Zeile\s+(\d+)', line, re.IGNORECASE)
+			if m_row:
+				row_num = int(m_row.group(1))
+				if row_num in row_to_license_event:
+					license_no, event_id = row_to_license_event[row_num]
+					dog = db.session.execute(
+						db.select(Dog).filter_by(license_no=license_no)
+					).scalar_one_or_none()
+					if dog:
+						# Handler aus einer Registration des Hundes
+						reg = db.session.execute(
+							db.select(Registration).filter(
+								Registration.dog_id == dog.id,
+								Registration.event_id.in_(event_ids)
+							)
+						).scalar_one_or_none()
+						if reg and reg.handler:
+							handler_id = reg.handler.id
+							if handler_id not in club_mismatch_by_handler:
+								club_mismatch_by_handler[handler_id] = {
+									"handler": reg.handler,
+									"dogs": [],
+									"event_ids": set(event_ids),
+								}
+							club_mismatch_by_handler[handler_id]["dogs"].append({
+								"dog_id": dog.id,
+								"dog_name": dog.name,
+								"license_no": license_no,
+								"club_number": (reg.club_name or "").strip(),
+							})
+							# Flag setzen: club_mismatch_acknowledged = False (offen)
+							reg.club_mismatch_acknowledged = False
 			continue
 
 		if line.lower().startswith('warnung'):
@@ -536,6 +649,11 @@ def _parse_and_apply_tkamo_multi(events: list, report_text: str) -> tuple[list, 
 						)
 
 	db.session.commit()
+
+	# Club-Mismatch-Mails versenden
+	cm_emails = _send_club_mismatch_emails(club_mismatch_by_handler, events, event_ids)
+	class_emails.extend(cm_emails)
+
 	return name_changes, class_emails, inactive_licenses
 
 
@@ -565,18 +683,44 @@ def _parse_and_apply_tkamo(event, report_text: str) -> tuple[list, list, list]:
     class_emails:    list[str] = []
     inactive_licenses: list[str] = []
 
+    # Club-mismatch Sammlung (wie Multi-Event)
+    club_mismatch_by_handler: dict[int, dict] = {}
+
     for line in report_text.splitlines():
         line = line.strip()
         if not line:
             continue
 
-        # ── "Verein <Name> / ... / stimmt auf Zeile N nicht mit Hundeführer
-        #    überein" → ignorieren (keine Aktion). Reiner Vereins-Mismatch,
-        #    da unsere CSV i.d.R. einen Vereinsnamen statt einer Vereinsnummer
-        #    liefert (fehlende Vereinsnummer im Quell-Export) — betrifft nicht
-        #    die Startberechtigung.
+        # ── Club-Mismatch: "Verein ... stimmt auf Zeile N nicht mit Hundeführer überein" ───
         if re.search(r'nicht mit Hundeführer überein', line, re.IGNORECASE):
-            continue
+        	m_row = re.search(r'Zeile\s+(\d+)', line, re.IGNORECASE)
+        	if m_row:
+        		row_num = int(m_row.group(1))
+        		if row_num in row_to_license:
+        			license_no = row_to_license[row_num]
+        			dog = db.session.execute(
+        				db.select(Dog).filter_by(license_no=license_no)
+        			).scalar_one_or_none()
+        			if dog:
+        				reg = db.session.execute(
+        					db.select(Registration).filter_by(event_id=event_id, dog_id=dog.id)
+        				).scalar_one_or_none()
+        				if reg and reg.handler:
+        					handler_id = reg.handler.id
+        					if handler_id not in club_mismatch_by_handler:
+        						club_mismatch_by_handler[handler_id] = {
+        							"handler": reg.handler,
+        							"dogs": [],
+        							"event_ids": {event_id},
+        						}
+        					club_mismatch_by_handler[handler_id]["dogs"].append({
+        						"dog_id": dog.id,
+        						"dog_name": dog.name,
+        						"license_no": license_no,
+        						"club_number": (reg.club_name or "").strip(),
+        					})
+        					reg.club_mismatch_acknowledged = False
+        	continue
 
         # ── Warnung (z.B. Oldie) → als Info in class_emails ──────────────────
         if line.lower().startswith('warnung'):
@@ -864,3 +1008,51 @@ def lizenzcheck_confirm(token):
         cat_label=cat_full,
         cls=new_cls,
     )
+
+
+# ── 3c. Club-Mismatch-Bestätigung ───────────────────────────────────────────────
+
+@club_bp.get("/lizenzcheck/confirm-club-mismatch/<token>")
+def lizenzcheck_confirm_club_mismatch(token):
+	"""Bestätigung für Club-Mismatch (beide Buttons in der Mail)."""
+	data = _decode_club_mismatch_token(token)
+	if not data:
+		abort(400)
+
+	event_ids = data.get("event_ids", [])
+	handler_id = data.get("handler_id")
+	action = data.get("action")
+
+	if not event_ids or not handler_id or not action:
+		abort(400)
+
+	# Primary event für Template
+	primary_event = db.session.get(Event, event_ids[0])
+	if not primary_event:
+		abort(404)
+
+	# Alle Registrationen dieses Handlers mit club_mismatch aktualisieren
+	handler = db.session.get(Person, handler_id)
+	if not handler:
+		abort(404)
+
+	regs = db.session.execute(
+		db.select(Registration).filter(
+			Registration.handler_id == handler_id,
+			Registration.event_id.in_(event_ids),
+			Registration.club_mismatch_acknowledged == False
+		)
+	).scalars().all()
+
+	for reg in regs:
+		reg.club_mismatch_acknowledged = True
+
+	db.session.commit()
+
+	return render_template(
+		"club/lizenzcheck_club_mismatch_confirm.html",
+		event=primary_event,
+		action=action,
+		handler_name=f"{handler.first_name} {handler.last_name}".strip() or handler.email,
+		num_registrations=len(regs),
+	)

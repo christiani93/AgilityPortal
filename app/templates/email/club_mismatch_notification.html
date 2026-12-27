@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial, sans-serif; color: #333; line-height: 1.6; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background-color: #f8f9fa; padding: 15px; border-left: 4px solid #ff9800; margin-bottom: 20px; }
+        .header h2 { margin: 0; color: #ff9800; }
+        .info-box { background-color: #fff3e0; padding: 15px; border-left: 4px solid #ff9800; margin: 15px 0; }
+        .dogs-list { margin: 20px 0; }
+        .dog-item { background-color: #f5f5f5; padding: 12px; margin: 8px 0; border-radius: 4px; }
+        .buttons { margin: 25px 0; text-align: center; }
+        .btn { display: inline-block; padding: 12px 24px; margin: 0 10px 10px 0; text-decoration: none; border-radius: 4px; font-weight: bold; }
+        .btn-tkamo { background-color: #2196F3; color: white; }
+        .btn-portal { background-color: #4CAF50; color: white; }
+        .btn:hover { opacity: 0.9; }
+        .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #ddd; font-size: 12px; color: #999; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f5f5f5; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h2>⚠️ Verein-Nichtübereinstimmung / Discordance d'association</h2>
+    </div>
+
+    <p>Lieber {{ handler_name }},</p>
+
+    <div class="info-box">
+        <strong>Beim Lizenzcheck hat das TKAMO-System festgestellt, dass der eingetragene Verein nicht mit Ihren Angaben im Portal übereinstimmt.</strong>
+        <p style="margin: 10px 0 0 0; font-size: 0.9em;">Das TKAMO-System hat folgende Hunde mit Vereins-Nichtübereinstimmung gemeldet:</p>
+    </div>
+
+    <div class="dogs-list">
+        <table>
+            <thead>
+                <tr>
+                    <th>Hund</th>
+                    <th>Lizenz-Nr.</th>
+                    <th>Verein (Portal)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dog_info in dogs %}
+                <tr>
+                    <td>{{ dog_info.dog_name }}</td>
+                    <td>{{ dog_info.license_no }}</td>
+                    <td>{{ dog_info.club_number }} – {{ dog_info.club_name }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <p><strong>Was ist das Problem?</strong></p>
+    <p>Das TKAMO-System vergleicht den Verein aus unserer Anmeldung mit dem Verein, der in Ihrem TKAMO-Profil eingetragen ist. Falls diese nicht übereinstimmen, kann dies zur Nichtanerkennung führen.</p>
+
+    <p><strong>Mögliche Lösungen:</strong></p>
+    <ol>
+        <li><strong>Verein im TKAMO-System aktualisiert:</strong> Falls Sie den Verein bereits im TKAMO-Dashboard (Profil → Adressdaten → Verein) korrigiert haben, klicken Sie auf den Button unten.</li>
+        <li><strong>Verein im Portal korrigieren:</strong> Falls der TKAMO-Verein korrekt ist, können Sie den Verein in unserem Portal für die betroffenen Hunde anpassen.</li>
+    </ol>
+
+    <div class="buttons">
+        <a href="{{ url_confirm_tkamo }}" class="btn btn-tkamo">✓ Im TKAMO aktualisiert</a>
+        <br>
+        <a href="{{ url_portal_edit }}" class="btn btn-portal">✎ Im Portal anpassen</a>
+    </div>
+
+    <p style="font-size: 0.9em; color: #666;">
+        <strong>Hinweis:</strong> Falls Sie bereits beide Systeme abgeglichen haben und alles stimmt, können Sie diese Mail ignorieren. Bei Fragen kontaktieren Sie bitte den Veranstalter.
+    </p>
+
+    <div class="footer">
+        <p>AgilityPortal – Automatische Benachrichtigung zum Lizenzcheck<br>
+        Bitte antworten Sie nicht auf diese E-Mail.</p>
+    </div>
+</div>
+</body>
+</html>
