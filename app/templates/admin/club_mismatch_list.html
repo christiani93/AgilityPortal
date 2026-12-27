@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Club-Mismatch-Übersicht') }}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:1000px">
+
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <h4 class="mb-0">⚠️ {{ _('Club-Mismatch-Übersicht') }}</h4>
+    <span class="badge bg-danger">{{ total }}</span>
+  </div>
+
+  {% if registrations %}
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>{{ _('Ereignis') }}</th>
+            <th>{{ _('Hundeführer') }}</th>
+            <th>{{ _('Hund') }}</th>
+            <th>{{ _('Lizenz') }}</th>
+            <th>{{ _('Verein') }}</th>
+            <th>{{ _('Aktion') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reg in registrations %}
+          <tr>
+            <td>
+              <small class="text-muted">
+                <a href="{{ url_for('club.event_detail', event_id=reg.event_id) }}">
+                  {{ reg.event.name }}
+                </a>
+              </small>
+            </td>
+            <td>
+              {% if reg.handler %}
+                {{ reg.handler.first_name }} {{ reg.handler.last_name }}
+              {% else %}
+                <span class="text-muted">-</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if reg.dog %}
+                <strong>{{ reg.dog.name }}</strong>
+              {% else %}
+                <span class="text-muted">-</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if reg.dog %}
+                <code>{{ reg.dog.license_no }}</code>
+              {% else %}
+                <span class="text-muted">-</span>
+              {% endif %}
+            </td>
+            <td>
+              <small>
+                {% if reg.club_name %}
+                  {{ reg.club_name }}
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </small>
+            </td>
+            <td>
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary"
+                        onclick="acknowledgeRegistration({{ reg.id }})">
+                  ✓ {{ _('Bestätigt') }}
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if pages > 1 %}
+  <nav class="mt-4" aria-label="Pagination">
+    <ul class="pagination justify-content-center">
+      {% if page > 1 %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('club_mismatch_admin.admin_club_mismatch_list', page=1) }}">
+          « {{ _('Erste') }}
+        </a>
+      </li>
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('club_mismatch_admin.admin_club_mismatch_list', page=page-1) }}">
+          ← {{ _('Zurück') }}
+        </a>
+      </li>
+      {% endif %}
+
+      <li class="page-item active">
+        <span class="page-link">{{ page }} / {{ pages }}</span>
+      </li>
+
+      {% if page < pages %}
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('club_mismatch_admin.admin_club_mismatch_list', page=page+1) }}">
+          {{ _('Weiter') }} →
+        </a>
+      </li>
+      <li class="page-item">
+        <a class="page-link" href="{{ url_for('club_mismatch_admin.admin_club_mismatch_list', page=pages) }}">
+          {{ _('Letzte') }} »
+        </a>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <div class="alert alert-success">
+    ✅ {{ _('Keine offenen Club-Mismatches!') }}
+  </div>
+  {% endif %}
+
+</div>
+
+<script>
+async function acknowledgeRegistration(regId) {
+  const key = prompt('Admin-Key:');
+  if (!key) return;
+
+  try {
+    const response = await fetch(`/admin/club-mismatch/${regId}/acknowledge`, {
+      method: 'POST',
+      headers: {
+        'X-Admin-Key': key,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (response.ok) {
+      location.reload();
+    } else {
+      alert('Fehler: ' + response.status);
+    }
+  } catch (err) {
+    alert('Netzwerkfehler: ' + err);
+  }
+}
+</script>
+{% endblock %}
