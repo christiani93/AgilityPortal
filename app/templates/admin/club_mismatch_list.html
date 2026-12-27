@@ -64,9 +64,14 @@
             </td>
             <td>
               <div class="btn-group btn-group-sm" role="group">
+                <a href="{{ url_for('club.event_lizenzcheck', event_id=reg.event_id) }}"
+                   class="btn btn-outline-primary"
+                   title="{{ _('Lizenzcheck für dieses Event erneut durchführen') }}">
+                  🔄 {{ _('Recheck') }}
+                </a>
                 <button type="button" class="btn btn-outline-secondary"
                         onclick="acknowledgeRegistration({{ reg.id }})">
-                  ✓ {{ _('Bestätigt') }}
+                  ✓ {{ _('OK') }}
                 </button>
               </div>
             </td>
