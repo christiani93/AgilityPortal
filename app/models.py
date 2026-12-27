@@ -1006,9 +1006,6 @@ class Registration(db.Model):
     # (nur relevant bei ConfirmationPolicy.ON_PAYMENT). Beide nur Audit/Anzeige.
     confirmed_at = db.Column(db.DateTime, nullable=True)
     paid_at = db.Column(db.DateTime, nullable=True)
-    # TKAMO Verein-Mismatch: Flag zum Nachverfolgen, ob der Hundeführer die
-    # Verein-Nichtübereinstimmung bestätigt/behoben hat (Button in Mail).
-    club_mismatch_acknowledged = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     event = db.relationship("Event")
