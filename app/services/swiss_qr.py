@@ -79,34 +79,35 @@ def build_spc_payload(*, iban: str, creditor_name: str, creditor_address: str,
     return "\r\n".join(fields)
 
 
-def _draw_swiss_cross(img: Image.Image) -> None:
-    """Zeichnet das Schweizerkreuz mittig in den QR-Code (Vorgabe Swiss-QR).
-    Grösse ~1/7 der QR-Kantenlänge; Level-M-Fehlerkorrektur toleriert das."""
-    w, h = img.size
-    box = max(w // 7, 28)
-    x0 = (w - box) // 2
-    y0 = (h - box) // 2
+def _draw_swiss_cross(img: Image.Image, code_width: int) -> None:
+    """Zeichnet das Schweizerkreuz mittig in den QR-Code, spec-konform:
+    Das Kreuz ist 7 mm auf einem 46 mm-Code (ohne Ruhezone) → Seitenlänge =
+    7/46 der reinen Code-Breite (``code_width`` = Module × box_size, ohne Border).
+    Proportionen (schwarzes Quadrat, weisser Rahmen, Balken) wie in der SIX-Vorlage."""
+    w, _ = img.size
+    s = round(code_width * 7 / 46)          # Aussenkante (weisser Rahmen) = 7 mm
+    black = round(s * 0.92)                  # schwarzes Quadrat
+    arm_long = round(s * 0.58)               # Balkenlänge des weissen Kreuzes
+    arm_short = round(s * 0.17)              # Balkenbreite
+    cx = cy = w // 2
     draw = ImageDraw.Draw(img)
-    # Weisser Rahmen + schwarzes Quadrat
-    pad = max(box // 14, 2)
-    draw.rectangle([x0 - pad, y0 - pad, x0 + box + pad, y0 + box + pad], fill="white")
-    draw.rectangle([x0, y0, x0 + box, y0 + box], fill="black")
-    # Weisses Kreuz
-    arm_w = box // 5
-    arm_l = int(box * 0.6)
-    cx, cy = x0 + box // 2, y0 + box // 2
-    draw.rectangle([cx - arm_w // 2, cy - arm_l // 2, cx + arm_w // 2, cy + arm_l // 2], fill="white")
-    draw.rectangle([cx - arm_l // 2, cy - arm_w // 2, cx + arm_l // 2, cy + arm_w // 2], fill="white")
+    draw.rectangle([cx - s // 2, cy - s // 2, cx + s // 2, cy + s // 2], fill="white")
+    draw.rectangle([cx - black // 2, cy - black // 2, cx + black // 2, cy + black // 2], fill="black")
+    draw.rectangle([cx - arm_short // 2, cy - arm_long // 2, cx + arm_short // 2, cy + arm_long // 2], fill="white")
+    draw.rectangle([cx - arm_long // 2, cy - arm_short // 2, cx + arm_long // 2, cy + arm_short // 2], fill="white")
 
 
-def render_qr_png(payload: str, *, box_size: int = 8, with_cross: bool = True) -> bytes:
-    """Rendert den SPC-Payload als PNG (bytes)."""
+def render_qr_png(payload: str, *, box_size: int = 10, with_cross: bool = True) -> bytes:
+    """Rendert den SPC-Payload als PNG (bytes).
+
+    box_size 10 + border 4 (Pflicht-Ruhezone) → hohe native Auflösung, damit der
+    im Mail auf ~300 px dargestellte Code scharf bleibt (Scannen vom Bildschirm)."""
     qr = qrcode.QRCode(error_correction=ERROR_CORRECT_M, box_size=box_size, border=4)
     qr.add_data(payload)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
     if with_cross:
-        _draw_swiss_cross(img)
+        _draw_swiss_cross(img, code_width=qr.modules_count * box_size)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()

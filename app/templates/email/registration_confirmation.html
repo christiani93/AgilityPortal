@@ -19,12 +19,11 @@
     .qr-section { padding: 24px 32px; background: #fbfcfd; border-top: 2px solid #e4ebf1; }
     .qr-heading { font-size: 15px; font-weight: bold; color: #1a5276; margin: 0 0 4px; }
     .qr-sub { font-size: 12px; color: #777; margin: 0 0 14px; }
-    .qr-grid { display: table; width: 100%; }
-    .qr-img-cell { display: table-cell; vertical-align: top; width: 180px; padding-right: 20px; }
-    .qr-img-cell img { width: 170px; height: 170px; display: block; }
-    .qr-data-cell { display: table-cell; vertical-align: top; font-size: 13px; }
-    .qr-data-cell .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #999; margin-top: 8px; }
-    .qr-data-cell .val { font-weight: bold; color: #222; word-break: break-word; }
+    .qr-img-wrap { text-align: center; margin: 4px 0 16px; }
+    .qr-img-wrap img { width: 300px; height: 300px; background: #fff; padding: 12px; border: 1px solid #e4ebf1; border-radius: 6px; }
+    .qr-data { font-size: 13px; }
+    .qr-data .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #999; margin-top: 8px; }
+    .qr-data .val { font-weight: bold; color: #222; word-break: break-word; }
     .footer { background: #f0f0f0; padding: 14px 32px; font-size: 11px; color: #999; text-align: center; }
     .divider { border: none; border-top: 2px dashed #ddd; margin: 0; }
   </style>
@@ -122,20 +121,18 @@
   <div class="qr-section">
     <p class="qr-heading">Zahlung per QR / Paiement par QR / Payment by QR</p>
     <p class="qr-sub">Mit der Banking-App scannen / Scanner avec l’app bancaire / Scan with your banking app</p>
-    <div class="qr-grid">
-      <div class="qr-img-cell">
-        <img src="{{ qr_url }}" alt="Swiss QR">
-      </div>
-      <div class="qr-data-cell">
-        <div class="lbl">Empfänger / Bénéficiaire / Payee</div>
-        <div class="val">{{ bank.name }}{% if bank.address %}, {{ bank.address }}{% endif %}{% if bank.pcode or bank.city %}, {{ bank.pcode }} {{ bank.city }}{% endif %}</div>
-        <div class="lbl">IBAN</div>
-        <div class="val">{{ bank.iban }}</div>
-        <div class="lbl">Betrag / Montant / Amount</div>
-        <div class="val">{% if entry_fee %}CHF {{ "%.2f"|format(entry_fee|float) }}{% else %}— ({{ 'offen / ouvert / open' }}){% endif %}</div>
-        <div class="lbl">Zweck / Motif / Reference</div>
-        <div class="val">{{ qr_purpose }}</div>
-      </div>
+    <div class="qr-img-wrap">
+      <img src="{{ qr_url }}" alt="Swiss QR" width="300" height="300">
+    </div>
+    <div class="qr-data">
+      <div class="lbl">Empfänger / Bénéficiaire / Payee</div>
+      <div class="val">{{ bank.name }}{% if bank.address %}, {{ bank.address }}{% endif %}{% if bank.pcode or bank.city %}, {{ bank.pcode }} {{ bank.city }}{% endif %}</div>
+      <div class="lbl">IBAN</div>
+      <div class="val">{{ bank.iban }}</div>
+      <div class="lbl">Betrag / Montant / Amount</div>
+      <div class="val">{% if entry_fee %}CHF {{ "%.2f"|format(entry_fee|float) }}{% else %}— ({{ 'offen / ouvert / open' }}){% endif %}</div>
+      <div class="lbl">Zweck / Motif / Reference</div>
+      <div class="val">{{ qr_purpose }}</div>
     </div>
   </div>
   {% endif %}
