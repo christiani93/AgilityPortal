@@ -86,6 +86,97 @@ def test_registration_uses_selected_handler_and_club(app):
         assert reg.club_name == "5050"
 
 
+def test_batch_registration_multiple_dogs_owner_handler_default(app):
+    """Mehrere Hunde in EINEM Vorgang anmelden; je Hund wird der Besitzer-Läufer
+    als Standard-Hundeführer gesetzt (Mauroux: Familie teilt ein Konto)."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        club = M.Club(vereinsnummer="5050", name="Zweitclub")
+        db.session.add(club)
+        db.session.flush()
+        user_id = _seed_account()
+        user = db.session.get(M.User, user_id)
+        main_pid = user.person_id
+
+        kid = M.Person(first_name="Kind", last_name="Konto",
+                       account_user_id=user_id, club_id=club.id)
+        dog_a = M.Dog(name="Alpha", license_no="1001", license_kind=M.LicenseKind.CH,
+                      category="L", class_level=1)
+        dog_b = M.Dog(name="Bravo", license_no="1002", license_kind=M.LicenseKind.CH,
+                      category="L", class_level=1)
+        event = M.Event(name="Turnier", status="open", is_test=True)
+        db.session.add_all([kid, dog_a, dog_b, event])
+        db.session.flush()
+        # Alpha gehört dem Hauptkonto, Bravo dem Kind.
+        db.session.add_all([
+            M.DogOwner(dog_id=dog_a.id, person_id=main_pid, role=M.DogOwnerRole.OWNER),
+            M.DogOwner(dog_id=dog_b.id, person_id=kid.id, role=M.DogOwnerRole.OWNER),
+        ])
+        db.session.commit()
+        kid_id, a_id, b_id, event_id = kid.id, dog_a.id, dog_b.id, event.id
+
+        client = app.test_client()
+        _login(client, user_id)
+        # Beide Hunde in einem Vorgang (handler_* weggelassen → Besitzer-Default).
+        r = client.post(f"/club/events/{event_id}/view", data={
+            f"reg_dog_{a_id}": "y", f"class_{a_id}": "1",
+            f"reg_dog_{b_id}": "y", f"class_{b_id}": "1",
+            "wko_accepted": "y",
+        }, follow_redirects=True)
+        assert r.status_code == 200
+
+        regs = {reg.dog_id: reg for reg in db.session.execute(
+            db.select(M.Registration).filter_by(event_id=event_id)
+        ).scalars().all()}
+        assert set(regs) == {a_id, b_id}
+        assert regs[a_id].handler_id == main_pid          # Besitzer = Hauptkonto
+        assert regs[b_id].handler_id == kid_id            # Besitzer = Kind
+        assert regs[b_id].club_name == "5050"             # Verein des Kindes
+
+
+def test_batch_registration_skips_already_registered(app):
+    """Batch: ein bereits (nicht storniert) angemeldeter Hund wird übersprungen,
+    die übrigen werden angemeldet."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        user_id = _seed_account()
+        user = db.session.get(M.User, user_id)
+        main_pid = user.person_id
+        dog_a = M.Dog(name="Alpha", license_no="2001", license_kind=M.LicenseKind.CH,
+                      category="L", class_level=1)
+        dog_b = M.Dog(name="Bravo", license_no="2002", license_kind=M.LicenseKind.CH,
+                      category="L", class_level=1)
+        event = M.Event(name="Turnier", status="open", is_test=True)
+        db.session.add_all([dog_a, dog_b, event])
+        db.session.flush()
+        db.session.add_all([
+            M.DogOwner(dog_id=dog_a.id, person_id=main_pid, role=M.DogOwnerRole.OWNER),
+            M.DogOwner(dog_id=dog_b.id, person_id=main_pid, role=M.DogOwnerRole.OWNER),
+        ])
+        # Alpha ist bereits angemeldet.
+        db.session.add(M.Registration(event_id=event.id, dog_id=dog_a.id,
+                                      handler_id=main_pid, category_code="Large",
+                                      class_level=1, status=M.RegistrationStatus.CONFIRMED))
+        db.session.commit()
+        a_id, b_id, event_id = dog_a.id, dog_b.id, event.id
+
+        client = app.test_client()
+        _login(client, user_id)
+        client.post(f"/club/events/{event_id}/view", data={
+            f"reg_dog_{a_id}": "y", f"class_{a_id}": "1",
+            f"reg_dog_{b_id}": "y", f"class_{b_id}": "1",
+            "wko_accepted": "y",
+        }, follow_redirects=True)
+
+        # Alpha weiterhin genau 1 Anmeldung, Bravo neu angemeldet.
+        assert db.session.execute(
+            db.select(db.func.count()).select_from(M.Registration)
+            .filter_by(event_id=event_id, dog_id=a_id)).scalar() == 1
+        assert db.session.execute(
+            db.select(M.Registration).filter_by(event_id=event_id, dog_id=b_id)
+        ).scalar_one() is not None
+
+
 def test_cannot_register_foreign_handler(app):
     """handler_id, der nicht zum Konto gehört → Fallback auf eigene Person."""
     with app.app_context():

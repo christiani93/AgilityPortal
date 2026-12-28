@@ -2224,19 +2224,22 @@ def event_view(event_id):
         abort(403)
     form = EventRegistrationForm()
     dogs = current_user.dogs if current_user.person else []
-    form.dog_id.choices = [(d.id, d.name) for d in dogs]
-    # Läufer-Auswahl: alle Läufer des Kontos (eigene Person zuerst). Default =
-    # eigene Person. Wird nur angezeigt/relevant, wenn >1 Läufer existiert.
+    # Läufer des Kontos (eigene Person zuerst) + Standard-Läufer je Hund = dessen
+    # Besitzer-Läufer (DogOwner). So kann ein Konto mehrere Hunde in EINEM Vorgang
+    # anmelden, jeden beim richtigen Läufer (Mauroux: Familie teilt ein Konto).
     handlers = current_user.handlers
-    form.handler_id.choices = [
+    handler_choices = [
         (p.id, f"{p.first_name} {p.last_name}".strip() or _("Unbenannt")) for p in handlers
     ]
-    if request.method == "GET" and current_user.person_id:
-        form.handler_id.data = current_user.person_id
-    # Für JS-Vorausfüllung: Kategorie + Klasse je Hund
+    dog_handler_default = {}
+    for person in handlers:
+        for owner in person.owners:
+            dog_handler_default.setdefault(owner.dog_id, person.id)
+    # Je Hund: Kategorie + Klasse + Geschlecht + Standard-Läufer (für Template/JS)
     dogs_data = {
         d.id: {"category": d.category or "", "class_level": d.class_level or 1,
-               "sex": d.sex or ""}
+               "sex": d.sex or "",
+               "handler_id": dog_handler_default.get(d.id) or current_user.person_id}
         for d in dogs
     }
     # Bestehende Anmeldungen des Kontos für dieses Event (alle Läufer)
@@ -2248,6 +2251,10 @@ def event_view(event_id):
                 Registration.event_id == event_id,
                 Registration.handler_id.in_(handler_ids))
         ).scalars().all()
+    # Hunde, die (nicht storniert) schon angemeldet sind → im Formular gesperrt.
+    registered_dog_ids = {
+        r.dog_id for r in my_registrations if r.status != RegistrationStatus.CANCELLED
+    }
     deadline_passed = (
         event.registration_close_at and event.registration_close_at < datetime.utcnow()
     )
@@ -2291,36 +2298,69 @@ def event_view(event_id):
         if not current_user.person:
             flash(_("Bitte füge zuerst einen Hund in deinem Profil hinzu."), "warning")
             return redirect(url_for("club.profile_dogs"))
-        dog = db.session.get(Dog, form.dog_id.data)
-        if not dog or not dog.category:
-            flash(_("Bitte hinterlege zuerst die Kategorie für diesen Hund in deinem Profil."), "warning")
-            return redirect(url_for("club.profile_dogs"))
-        # Prüfen ob das Turnier überhaupt einen passenden Lauf anbietet
-        # (Kategorie des Hundes + gewählte Klasse). Ohne definierte Läufe wird
-        # nicht blockiert, da manche Events die Läufe erst später erfassen.
-        chosen_class = int(form.class_level.data)
-        # Gemischte Läufe (category/class_level NULL) definieren keine
-        # anmeldbare Kat./Klasse — sie dürfen normale Anmeldungen nicht blocken.
+
+        account_dog_ids = {d.id for d in dogs}
+        account_handler_ids = set(current_user.handler_ids)
+
+        # Anmelde-Positionen sammeln. Zwei Eingabe-Formen werden unterstützt:
+        #  - BATCH (Mehrfach): je Hund eine Zeile reg_dog_<id> + class_<id> +
+        #    handler_<id> + inseason_<id> → mehrere Hunde in EINEM Vorgang.
+        #  - LEGACY (Einzel): dog_id + class_level + handler_id + is_in_season.
+        items = []  # je Eintrag: dict(dog_id, class_level, handler_id, in_season)
+        legacy_dog_id = request.form.get("dog_id", type=int)
+        if legacy_dog_id:
+            items.append({
+                "dog_id": legacy_dog_id,
+                "class_level": request.form.get("class_level", type=int),
+                "handler_id": request.form.get("handler_id", type=int),
+                "in_season": bool(request.form.get("is_in_season")),
+            })
+        else:
+            for d in dogs:
+                if request.form.get(f"reg_dog_{d.id}"):
+                    items.append({
+                        "dog_id": d.id,
+                        "class_level": request.form.get(f"class_{d.id}", type=int),
+                        "handler_id": request.form.get(f"handler_{d.id}", type=int),
+                        "in_season": bool(request.form.get(f"inseason_{d.id}")),
+                    })
+
+        if not items:
+            flash(_("Bitte wähle mindestens einen Hund zum Anmelden aus."), "warning")
+            return redirect(url_for("club.event_view", event_id=event_id))
+
+        # Angebotene (Kategorie, Klasse)-Kombinationen; gemischte Läufe
+        # (category/class_level NULL) definieren keine anmeldbare Kat./Klasse.
         offered = {(r.category, r.class_level) for r in event.runs
                    if r.category and r.class_level}
-        if offered and (dog.category, chosen_class) not in offered:
-            flash(_(
-                "Für dieses Turnier gibt es keinen Lauf in Kategorie %(cat)s "
-                "Klasse %(cls)s. Bitte eine angebotene Klasse wählen.",
-                cat=_CATEGORY_CODE_MAP.get(dog.category, dog.category),
-                cls=chosen_class,
-            ), "danger")
-            return redirect(url_for("club.event_view", event_id=event_id))
-        # Prüfen ob bereits angemeldet (gleicher Hund); stornierte Anmeldungen
-        # blockieren eine Neuanmeldung nicht.
-        existing = db.session.execute(
-            db.select(Registration).filter_by(event_id=event_id, dog_id=form.dog_id.data)
-            .filter(Registration.status != RegistrationStatus.CANCELLED)
-        ).scalar_one_or_none()
-        if existing:
-            flash(_("Dieser Hund ist für dieses Turnier bereits angemeldet."), "warning")
-        else:
-            new_class = int(form.class_level.data)
+        created, skipped, blocked = [], [], []
+        new_regs = []
+        for it in items:
+            did = it["dog_id"]
+            if did not in account_dog_ids:
+                continue  # Fremder/unbekannter Hund — stillschweigend ignorieren
+            dog = db.session.get(Dog, did)
+            if not dog or not dog.category:
+                blocked.append((dog.name if dog else "?",
+                                _("Kategorie fehlt im Profil")))
+                continue
+            new_class = int(it["class_level"] or dog.class_level or 1)
+            # Passenden Lauf prüfen (Kat. des Hundes + gewählte Klasse); ohne
+            # definierte Läufe wird nicht blockiert (Läufe oft erst später erfasst).
+            if offered and (dog.category, new_class) not in offered:
+                blocked.append((dog.name, _(
+                    "kein Lauf in Kategorie %(cat)s Klasse %(cls)s",
+                    cat=_CATEGORY_CODE_MAP.get(dog.category, dog.category),
+                    cls=new_class)))
+                continue
+            # Bereits angemeldet? Stornierte blockieren nicht.
+            existing = db.session.execute(
+                db.select(Registration).filter_by(event_id=event_id, dog_id=did)
+                .filter(Registration.status != RegistrationStatus.CANCELLED)
+            ).scalar_one_or_none()
+            if existing:
+                skipped.append(dog.name)
+                continue
             category_full = _CATEGORY_CODE_MAP.get(dog.category, dog.category)
             # Klasse im Profil + alle anderen offenen Anmeldungen aktualisieren
             if dog.class_level != new_class:
@@ -2333,12 +2373,11 @@ def event_view(event_id):
                 ).scalars().all()
                 for r in other_regs:
                     r.class_level = new_class
-            # Gewählten Läufer verwenden, aber nur wenn er wirklich zum Konto
-            # gehört — sonst Fallback auf die eigene Person.
+            # Läufer: gewählter nur wenn er zum Konto gehört, sonst der Besitzer-
+            # Läufer des Hundes (DogOwner), sonst die eigene Person.
             chosen_handler_id = (
-                form.handler_id.data
-                if form.handler_id.data in current_user.handler_ids
-                else current_user.person_id
+                it["handler_id"] if it["handler_id"] in account_handler_ids
+                else (dog_handler_default.get(did) or current_user.person_id)
             )
             # Verein des Läufers → Registration.club_name (= SKG-Vereinsnummer,
             # wie vom TKAMO-Export erwartet).
@@ -2349,53 +2388,67 @@ def event_view(event_id):
             )
             reg = Registration(
                 event_id=event_id,
-                dog_id=form.dog_id.data,
+                dog_id=did,
                 handler_id=chosen_handler_id,
                 club_name=club_name,
                 category_code=category_full,
                 class_level=new_class,
-                # Läufig nur für Hündinnen (F) oder unbekanntes Geschlecht — nie
-                # für Rüden (M).
-                is_in_season=form.is_in_season.data and (dog.sex != "M"),
+                # Läufig nur für Hündinnen (F)/unbekannt — nie für Rüden (M).
+                is_in_season=it["in_season"] and (dog.sex != "M"),
                 # WKO-Bestätigung (SW-Guide M-01): Checkbox ist DataRequired → an
                 # dieser Stelle (nach validate_on_submit) immer True. Zeitstempel mit.
                 wko_accepted=True,
                 wko_accepted_at=datetime.utcnow(),
                 status=RegistrationStatus.PENDING,
             )
-            # Bestätigungs-Policy des Veranstalters/Events anwenden:
-            # AUTO → Startplatz sofort bestätigt; ON_PAYMENT → bleibt PENDING, bis
-            # der Veranstalter den Zahlungseingang erfasst (registration_confirm).
+            # Bestätigungs-Policy anwenden: AUTO → sofort bestätigt; ON_PAYMENT →
+            # bleibt PENDING bis der Veranstalter den Zahlungseingang erfasst.
             if event.effective_confirmation_policy == ConfirmationPolicy.AUTO:
                 reg.status = RegistrationStatus.CONFIRMED
                 reg.confirmed_at = datetime.utcnow()
             db.session.add(reg)
+            new_regs.append(reg)
+            created.append(dog.name)
+
+        if new_regs:
             db.session.commit()
-            # Bestätigungs-/Eingangsmail senden (Text richtet sich nach reg.status;
-            # Fehler werden geloggt und nie an den Teilnehmer durchgereicht)
-            try:
-                from app.services.email_service import send_registration_confirmation
-                send_registration_confirmation(reg)
-            except Exception as _mail_exc:
-                current_app.logger.warning("Bestätigungsmail fehlgeschlagen: %s", _mail_exc)
-            # Newsletter-Opt-in (separate, nicht vorangekreuzte Checkbox): Einwilligung
-            # am Konto-Person-Datensatz setzen + Double-Opt-in-Mail senden. Uncheck
-            # widerruft NICHT (das macht der Brevo-Webhook / Profil-Opt-out).
-            if form.newsletter.data and current_user.person:
-                from app.services.newsletter import opt_in, make_doi_token
-                if opt_in(current_user.person):
-                    db.session.commit()
-                    try:
-                        from app.services.email_service import send_newsletter_doi
-                        token = make_doi_token(current_user.person.id)
-                        send_newsletter_doi(
-                            current_user.person,
-                            url_for("newsletter.confirm", token=token, _external=True),
-                        )
-                    except Exception as _nl_exc:
-                        current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
-            flash(_("Anmeldung erfolgreich."), "success")
-            return redirect(url_for("club.event_view", event_id=event_id))
+            # Je Anmeldung eine Bestätigungs-/Eingangsmail (eigener QR-Zahlcode je
+            # Hund/Start). Fehler werden geloggt, nie an den Teilnehmer durchgereicht.
+            for reg in new_regs:
+                try:
+                    from app.services.email_service import send_registration_confirmation
+                    send_registration_confirmation(reg)
+                except Exception as _mail_exc:
+                    current_app.logger.warning("Bestätigungsmail fehlgeschlagen: %s", _mail_exc)
+
+        # Newsletter-Opt-in (einmal pro Vorgang): Einwilligung am Konto-Person-
+        # Datensatz setzen + Double-Opt-in-Mail. Uncheck widerruft NICHT.
+        if form.newsletter.data and current_user.person:
+            from app.services.newsletter import opt_in, make_doi_token
+            if opt_in(current_user.person):
+                db.session.commit()
+                try:
+                    from app.services.email_service import send_newsletter_doi
+                    token = make_doi_token(current_user.person.id)
+                    send_newsletter_doi(
+                        current_user.person,
+                        url_for("newsletter.confirm", token=token, _external=True),
+                    )
+                except Exception as _nl_exc:
+                    current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
+
+        # Rückmeldung (ein Vorgang kann teils erfolgreich / teils übersprungen sein)
+        if created:
+            flash(_("%(n)d Anmeldung(en) erfolgreich: %(dogs)s",
+                    n=len(created), dogs=", ".join(created)), "success")
+        for name in skipped:
+            flash(_("%(dog)s ist für dieses Turnier bereits angemeldet.", dog=name), "warning")
+        for name, reason in blocked:
+            flash(_("%(dog)s konnte nicht angemeldet werden: %(reason)s",
+                    dog=name, reason=reason), "danger")
+        if not created and not skipped and not blocked:
+            flash(_("Keine Anmeldung vorgenommen."), "warning")
+        return redirect(url_for("club.event_view", event_id=event_id))
     sorted_runs = sorted(
         event.runs,
         key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
@@ -2404,6 +2457,10 @@ def event_view(event_id):
                            dogs=dogs, dogs_data=dogs_data, my_registrations=my_registrations,
                            deadline_passed=deadline_passed,
                            multi_handler=len(handlers) > 1,
+                           handler_choices=handler_choices,
+                           dog_handler_default=dog_handler_default,
+                           registered_dog_ids=registered_dog_ids,
+                           category_labels=_CATEGORY_CODE_MAP,
                            sched_by_ring=sched_by_ring, rings=rings,
                            sched_timeline=sched_timeline,
                            has_start_numbers=has_start_numbers,

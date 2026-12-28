@@ -276,18 +276,16 @@ class DogClassForm(FlaskForm):
 
 
 class EventRegistrationForm(FlaskForm):
-    dog_id = SelectField(_("Hund"), coerce=int)
-    # Läufer/Hundeführer der Anmeldung — ein Konto kann mehrere Läufer verwalten.
-    # choices werden in der Route gesetzt (alle Läufer des Kontos). validate_choice
-    # aus: das Feld wird bei nur 1 Läufer gar nicht gerendert (dann nicht gepostet),
-    # und die Zugehörigkeit prüft die Route ohnehin selbst (Fallback eigene Person).
-    handler_id = SelectField(_("Hundeführer"), coerce=int, validators=[Optional()],
-                             validate_choice=False)
-    class_level = SelectField(_("Klasse"), choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))], coerce=int)
-    is_in_season = BooleanField(_("Hündin ist läufig"))
+    """Anmeldung für ein Turnier. Unterstützt Mehrfach-Anmeldung: pro Hund kommt
+    eine Zeile (Checkbox ``reg_dog_<id>`` + ``class_<id>`` + ``handler_<id>`` +
+    ``inseason_<id>``) direkt aus ``request.form`` — die Route verarbeitet alle
+    angehakten Hunde in einem Vorgang. Der Legacy-Einzel-POST (``dog_id`` +
+    ``class_level`` + ``handler_id`` + ``is_in_season``) bleibt zusätzlich gültig.
+    Dieses Form-Objekt trägt nur die GLOBALEN Felder (CSRF + WKO + Newsletter)."""
     # WKO-Bestätigung (SW-Guide M-01): Pflicht-Checkbox; DataRequired lehnt eine
     # nicht angehakte Box ab → ohne Bestätigung keine Anmeldung. Der Link auf die
-    # TKAMO-Reglemente wird im Template gesetzt.
+    # TKAMO-Reglemente wird im Template gesetzt. Gilt für den ganzen Vorgang (alle
+    # gewählten Hunde).
     wko_accepted = BooleanField(
         _("Ich akzeptiere die Wettkampfordnung (WKO)"),
         validators=[DataRequired(message=_("Bitte bestätige die Wettkampfordnung (WKO), um dich anzumelden."))],
