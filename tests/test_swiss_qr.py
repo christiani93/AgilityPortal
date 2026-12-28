@@ -22,9 +22,12 @@ def test_payload_structure():
     assert lines[1] == "0200"
     assert lines[2] == "1"
     assert lines[3] == "CH9300762011623852957"      # IBAN ohne Leerzeichen
-    assert lines[4] == "K"                            # kombinierte Adresse
+    assert lines[4] == "S"                            # strukturierte Adresse (Typ K seit 21.11.2025 abgeschafft)
     assert lines[5] == "Agility Club Bern"
-    assert lines[7] == "3000 Bern"                    # Adresszeile 2 = PLZ+Ort
+    assert lines[6] == "Musterstrasse 12"             # Strasse (Hausnr. im Feld enthalten)
+    assert lines[7] == ""                             # Hausnummer-Feld leer
+    assert lines[8] == "3000"                         # PLZ
+    assert lines[9] == "Bern"                         # Ort
     assert lines[18] == "45.00"                       # Betrag
     assert lines[19] == "CHF"
     assert lines[27] == "NON"                         # keine QR-Referenz

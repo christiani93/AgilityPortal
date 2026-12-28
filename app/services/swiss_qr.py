@@ -6,6 +6,12 @@ unstrukturierte Mitteilung (max. 140 Zeichen). Das reicht zum Scannen + Ausfüll
 in jeder Banking-App; ein automatischer Buchungsabgleich (QR-Referenz) kommt erst
 mit QR-IBAN (Anmeldung V2 über Bexio).
 
+Adresse IMMER strukturiert (Typ ``S``): Strasse / Hausnr. / PLZ / Ort / Land als
+getrennte Felder. Die kombinierte Adresse (Typ ``K``) wurde von SIX per 21.11.2025
+abgeschafft; PostFinance verarbeitet Typ ``K`` nur noch bis 21.11.2026 → danach
+weisen Banking-Apps den Code ab (lesbar bleibt er, aber nicht buchbar). Siehe
+SIX Implementation Guidelines v2.4, Kap. 4.2.2.
+
 Rendering bewusst über ``qrcode`` + Pillow (beide reine Python-/Pillow-Abhängig-
 keiten, kein Cairo/SVG→PNG) → direkt ein PNG, das Gmail & Co. als gehostetes Bild
 anzeigen (Data-URI/Inline-SVG rendert Gmail nicht).
@@ -40,7 +46,7 @@ def build_spc_payload(*, iban: str, creditor_name: str, creditor_address: str,
                       creditor_postal_code: str, creditor_city: str,
                       creditor_country: str = "CH", amount=None,
                       currency: str = "CHF", message: str = "") -> str:
-    """Baut den SPC-Payload (Version 0200) mit kombinierter Adresse ("K") und
+    """Baut den SPC-Payload (Version 0200) mit strukturierter Adresse ("S") und
     Referenztyp ``NON``. Die 31 Elemente sind durch CRLF getrennt; Reihenfolge
     laut QR-bill-Spezifikation (Cdtr / UltmtCdtr / CcyAmt / UltmtDbtr / RmtInf)."""
     iban = _clean_iban(iban)
@@ -50,9 +56,12 @@ def build_spc_payload(*, iban: str, creditor_name: str, creditor_address: str,
         raise ValueError("Kontoinhaber, PLZ und Ort sind für Swiss-QR Pflicht")
 
     country = (creditor_country or "CH").strip().upper()[:2] or "CH"
-    # Kombinierte Adresse: Zeile 1 = Strasse+Nr., Zeile 2 = PLZ + Ort.
-    addr_line_1 = (creditor_address or "").strip()[:70]
-    addr_line_2 = f"{creditor_postal_code.strip()} {creditor_city.strip()}".strip()[:70]
+    # Strukturierte Adresse (Typ "S"): getrennte Felder. Hausnummer haben wir nicht
+    # separat → ganze Strasse+Nr. ins Strassenfeld (Feld 7), Hausnr.-Feld (8) leer.
+    # PLZ max. 16, Ort max. 35 Zeichen laut Spec.
+    street = (creditor_address or "").strip()[:70]
+    postal_code = creditor_postal_code.strip()[:16]
+    town = creditor_city.strip()[:35]
     msg = (message or "").strip()[:140]
 
     fields = [
@@ -60,12 +69,12 @@ def build_spc_payload(*, iban: str, creditor_name: str, creditor_address: str,
         _QR_VERSION,                 # 2  Version
         "1",                         # 3  Coding (UTF-8)
         iban,                        # 4  IBAN
-        "K",                         # 5  Cdtr AdrTp (kombiniert)
+        "S",                         # 5  Cdtr AdrTp (strukturiert)
         creditor_name.strip()[:70],  # 6  Cdtr Name
-        addr_line_1,                 # 7  Cdtr Strasse / Adresszeile 1
-        addr_line_2,                 # 8  Cdtr PLZ+Ort / Adresszeile 2
-        "",                          # 9  Cdtr PstCd (leer bei K)
-        "",                          # 10 Cdtr TwnNm (leer bei K)
+        street,                      # 7  Cdtr Strasse (ohne Hausnr.)
+        "",                          # 8  Cdtr Hausnummer (leer — in Strasse enthalten)
+        postal_code,                 # 9  Cdtr PLZ
+        town,                        # 10 Cdtr Ort
         country,                     # 11 Cdtr Ctry
         "", "", "", "", "", "", "",  # 12-18 UltmtCdtr (reserviert, leer)
         _fmt_amount(amount),         # 19 Amt
