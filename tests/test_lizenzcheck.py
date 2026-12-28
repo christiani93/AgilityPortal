@@ -59,13 +59,16 @@ def test_verein_mismatch_line_is_ignored(app):
             "Verein Cypat'Agil / User-ID: 3235, 22302 / Cindy / Bula / "
             "stimmt auf Zeile 2 nicht mit Hundeführer überein."
         )
-        name_changes, class_emails, inactive_licenses = _parse_and_apply_tkamo(
+        name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo(
             event, report_text
         )
         assert name_changes == []
         assert class_emails == []
         assert inactive_licenses == []
-        # Hundename darf dadurch nicht angefasst werden
+        # Die „nicht mit Hundeführer überein"-Zeile wird seit dem Club-Mismatch-
+        # Feature (27.12.) als Verein-Nichtübereinstimmung gemeldet …
+        assert len(club_mismatch_emails) == 1
+        # … ändert aber weiterhin NICHT den Hundenamen.
         assert dogs[0].name == "Dog0"
 
 
@@ -76,7 +79,7 @@ def test_dog_name_mismatch_updates_via_license_in_line(app):
             f"Hundename und Lizenznummer stimmen auf Zeile 2 nicht überein. "
             f"Lizenz {dogs[0].license_no} Hundename im File: Roy-Junior / Im System Roy"
         )
-        name_changes, _, _ = _parse_and_apply_tkamo(event, report_text)
+        name_changes, _, _, _ = _parse_and_apply_tkamo(event, report_text)
         assert len(name_changes) == 1
         # tka_name wird gesetzt, der AOA-Name (name) bleibt für normale Listen
         assert dogs[0].tka_name == "Roy"
@@ -96,7 +99,7 @@ def test_dog_name_mismatch_via_zeile_uses_stable_order(app):
             "Hundename und Lizenznummer stimmen auf Zeile 3 nicht überein. "
             "Hundename im File: Petit-Piwie / Im System Piwie"
         )
-        name_changes, _, _ = _parse_and_apply_tkamo(event, report_text)
+        name_changes, _, _, _ = _parse_and_apply_tkamo(event, report_text)
         assert len(name_changes) == 1
         # Zeile 3 = zweiter Datensatz (Zeile 1 ist der Header)
         assert dogs[1].tka_name == "Piwie"
@@ -462,7 +465,7 @@ def test_multi_event_tkamo_import_dog_name_change(app):
 			f"Lizenz {dog.license_no} Hundename im File: Bello / Im System Bella"
 		)
 
-		name_changes, class_emails, inactive_licenses = _parse_and_apply_tkamo_multi(
+		name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo_multi(
 			[event1, event2], report_text
 		)
 
@@ -528,7 +531,7 @@ def test_multi_event_tkamo_import_class_mismatch(app):
 		# TKAMO-Report mit inaktiver Lizenz
 		report_text = "Lizenz 20002 ist inaktiv und nicht startberechtigt."
 
-		name_changes, class_emails, inactive_licenses = _parse_and_apply_tkamo_multi(
+		name_changes, class_emails, club_mismatch_emails, inactive_licenses = _parse_and_apply_tkamo_multi(
 			[event1, event2], report_text
 		)
 

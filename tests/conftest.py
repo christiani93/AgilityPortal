@@ -17,7 +17,9 @@ def app():
     # löscht die lokale Dev-DB! (config.update("SQLALCHEMY_DATABASE_URI") danach greift nicht mehr.)
     os.environ["DATABASE_URL"] = "sqlite:///:memory:"
     app = create_app()
-    app.config.update(TESTING=True, ADMIN_KEY="test-admin-key-123")
+    # ADMIN_KEY = create_app-Default, denn die Admin-Routen-Tests rufen mit
+    # ?key=dev-admin-key auf (Export/Import-Exchange, Reglement-Suche).
+    app.config.update(TESTING=True, ADMIN_KEY="dev-admin-key")
     with app.app_context():
         db.create_all()
         yield app
