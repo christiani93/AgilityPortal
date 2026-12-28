@@ -58,6 +58,24 @@ def send_registration_confirmation(registration) -> None:
         is_confirmed   = registration.status == RegistrationStatus.CONFIRMED
         awaiting_payment = (not is_confirmed) and event.requires_payment_confirmation
 
+        # Swiss-QR-Zahlcode, falls der Veranstalter Bankangaben hinterlegt hat.
+        # QR wird als gehostetes PNG referenziert (nicht eingebettet — Gmail).
+        organiser = event.organiser
+        bank = None
+        qr_url = None
+        qr_purpose = None
+        if organiser and organiser.has_payment_qr:
+            from app.services import payment_qr
+            bank = {
+                "name":   organiser.payment_creditor_name,
+                "iban":   organiser.payment_iban,
+                "address": organiser.payment_creditor_address,
+                "pcode":  organiser.payment_creditor_postal_code,
+                "city":   organiser.payment_creditor_city,
+            }
+            qr_url = payment_qr.payment_qr_url(registration)
+            qr_purpose = payment_qr.qr_message(event, dog)
+
         html_body = render_template(
             "email/registration_confirmation.html",
             event=event,
@@ -69,6 +87,9 @@ def send_registration_confirmation(registration) -> None:
             awaiting_payment=awaiting_payment,
             entry_fee=event.entry_fee,
             payment_info=event.payment_info,
+            bank=bank,
+            qr_url=qr_url,
+            qr_purpose=qr_purpose,
         )
 
         # Reply-To = Klub des Veranstalters (falls vorhanden)

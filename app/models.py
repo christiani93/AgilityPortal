@@ -159,10 +159,31 @@ class Organiser(db.Model):
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     notes = db.Column(db.Text, nullable=True)
 
+    # Bankangaben für den Swiss-QR-Zahlcode in der Bestätigungsmail (Phase 1, ohne
+    # QR-IBAN → Referenztyp NON, unstrukturierter Verwendungszweck). Kombinierte
+    # Adresse ("K"): Strasse+Nr. als eine Zeile, PLZ+Ort separat für die Anzeige.
+    payment_iban = db.Column(db.String(34), nullable=True)
+    payment_creditor_name = db.Column(db.String(70), nullable=True)
+    payment_creditor_address = db.Column(db.String(70), nullable=True)  # Strasse + Nr.
+    payment_creditor_postal_code = db.Column(db.String(16), nullable=True)
+    payment_creditor_city = db.Column(db.String(35), nullable=True)
+    payment_creditor_country = db.Column(db.String(2), nullable=True, default="CH")
+
     club = db.relationship("Club", back_populates="organisers")
     created_by = db.relationship("User", foreign_keys=[created_by_id])
     events = db.relationship("Event", back_populates="organiser", foreign_keys="Event.organiser_id")
     event_templates = db.relationship("EventTemplate", back_populates="organiser", foreign_keys="EventTemplate.organiser_id")
+
+    @property
+    def has_payment_qr(self):
+        """True, wenn genügend Bankangaben für einen Swiss-QR-Code vorhanden sind.
+        Minimal nötig (kombinierte Adresse): IBAN, Kontoinhaber, PLZ und Ort."""
+        return bool(
+            (self.payment_iban or "").strip()
+            and (self.payment_creditor_name or "").strip()
+            and (self.payment_creditor_postal_code or "").strip()
+            and (self.payment_creditor_city or "").strip()
+        )
 
     def __repr__(self):
         return f"<Organiser {self.id} {self.name} (Club {self.club_id})>"

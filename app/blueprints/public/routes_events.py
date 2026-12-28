@@ -564,3 +564,25 @@ def public_startlist_print(event_id):
         event_logo_url=event_logo_url,
         club_logo_url=club_logo_url,
     )
+
+
+@public_events_bp.get("/pay/qr/<token>.png")
+def payment_qr(token):
+    """Gehostetes Swiss-QR-PNG einer Anmeldung (für das <img> in der Bestätigungs-
+    mail). Zugriff über das signierte Token (itsdangerous), nicht enumerierbar."""
+    from app.extensions import db
+    from app.services import payment_qr as payment_qr_svc
+
+    reg_id = payment_qr_svc.load_token(token)
+    if reg_id is None:
+        abort(404)
+    registration = db.session.get(Registration, reg_id)
+    if registration is None:
+        abort(404)
+    try:
+        png = payment_qr_svc.payment_qr_png_for_registration(registration)
+    except ValueError:
+        abort(404)
+    resp = current_app.response_class(png, mimetype="image/png")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp

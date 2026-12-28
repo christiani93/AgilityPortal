@@ -25,7 +25,7 @@
         <tr>
           {% if is_superadmin %}<th>{{ _('Verein') }}</th>{% endif %}
           <th>{{ _('Veranstalter') }}</th>
-          <th style="min-width:280px">{{ _('Startplatz-Bestätigung') }}</th>
+          <th style="min-width:420px">{{ _('Einstellungen') }}</th>
           <th></th>
         </tr>
       </thead>
@@ -35,13 +35,49 @@
           {% if is_superadmin %}<td>{{ o.club.name if o.club else '—' }}</td>{% endif %}
           <td><strong>{{ o.name }}</strong></td>
           <td colspan="2">
-            <form method="post" action="{{ url_for('club.organiser_settings_save', organiser_id=o.id) }}"
-                  class="d-flex gap-2 align-items-center">
-              <select name="default_confirmation_policy" class="form-select form-select-sm">
-                {% for code, label in policies %}
-                <option value="{{ code }}" {% if o.default_confirmation_policy and o.default_confirmation_policy.value == code %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-              </select>
+            <form method="post" action="{{ url_for('club.organiser_settings_save', organiser_id=o.id) }}">
+              <div class="mb-2">
+                <label class="form-label small mb-1">{{ _('Startplatz-Bestätigung') }}</label>
+                <select name="default_confirmation_policy" class="form-select form-select-sm">
+                  {% for code, label in policies %}
+                  <option value="{{ code }}" {% if o.default_confirmation_policy and o.default_confirmation_policy.value == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="border rounded p-2 mb-2 bg-light">
+                <div class="small fw-bold text-muted mb-2">
+                  💳 {{ _('Bankangaben für QR-Zahlcode in der Bestätigungsmail') }}
+                  <span class="fw-normal">({{ _('leer lassen = kein QR-Code') }})</span>
+                </div>
+                <div class="row g-2">
+                  <div class="col-12">
+                    <input type="text" name="payment_iban" class="form-control form-control-sm"
+                           placeholder="IBAN (CHxx …)" value="{{ o.payment_iban or '' }}">
+                  </div>
+                  <div class="col-12">
+                    <input type="text" name="payment_creditor_name" class="form-control form-control-sm"
+                           placeholder="{{ _('Kontoinhaber') }}" value="{{ o.payment_creditor_name or '' }}">
+                  </div>
+                  <div class="col-12">
+                    <input type="text" name="payment_creditor_address" class="form-control form-control-sm"
+                           placeholder="{{ _('Strasse & Nr.') }}" value="{{ o.payment_creditor_address or '' }}">
+                  </div>
+                  <div class="col-4">
+                    <input type="text" name="payment_creditor_postal_code" class="form-control form-control-sm"
+                           placeholder="{{ _('PLZ') }}" value="{{ o.payment_creditor_postal_code or '' }}">
+                  </div>
+                  <div class="col-5">
+                    <input type="text" name="payment_creditor_city" class="form-control form-control-sm"
+                           placeholder="{{ _('Ort') }}" value="{{ o.payment_creditor_city or '' }}">
+                  </div>
+                  <div class="col-3">
+                    <input type="text" name="payment_creditor_country" class="form-control form-control-sm"
+                           placeholder="{{ _('Land') }}" maxlength="2" value="{{ o.payment_creditor_country or 'CH' }}">
+                  </div>
+                </div>
+              </div>
+
               <button type="submit" class="btn btn-sm btn-primary">{{ _('Speichern') }}</button>
             </form>
           </td>

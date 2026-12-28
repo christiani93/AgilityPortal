@@ -281,12 +281,26 @@ def organiser_settings_save(organiser_id):
         abort(403)
 
     policy_val = request.form.get("default_confirmation_policy")
-    if policy_val in {p.value for p in ConfirmationPolicy}:
-        organiser.default_confirmation_policy = ConfirmationPolicy(policy_val)
-        db.session.commit()
-        flash(_("Einstellungen für «%(name)s» gespeichert.", name=organiser.name), "success")
-    else:
+    if policy_val not in {p.value for p in ConfirmationPolicy}:
         flash(_("Ungültige Auswahl."), "warning")
+        return redirect(url_for("club.organiser_settings"))
+    organiser.default_confirmation_policy = ConfirmationPolicy(policy_val)
+
+    # Bankangaben für den Swiss-QR-Zahlcode (leer = kein QR in der Bestätigungsmail)
+    def _clean(key, limit):
+        return (request.form.get(key) or "").strip()[:limit] or None
+
+    organiser.payment_iban = (request.form.get("payment_iban") or "").replace(" ", "").upper().strip()[:34] or None
+    organiser.payment_creditor_name = _clean("payment_creditor_name", 70)
+    organiser.payment_creditor_address = _clean("payment_creditor_address", 70)
+    organiser.payment_creditor_postal_code = _clean("payment_creditor_postal_code", 16)
+    organiser.payment_creditor_city = _clean("payment_creditor_city", 35)
+    organiser.payment_creditor_country = (
+        (request.form.get("payment_creditor_country") or "CH").strip().upper()[:2] or "CH"
+    )
+
+    db.session.commit()
+    flash(_("Einstellungen für «%(name)s» gespeichert.", name=organiser.name), "success")
     return redirect(url_for("club.organiser_settings"))
 
 
