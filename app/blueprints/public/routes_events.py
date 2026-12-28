@@ -586,3 +586,26 @@ def payment_qr(token):
     resp = current_app.response_class(png, mimetype="image/png")
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
+
+
+@public_events_bp.get("/pay/qr/batch/<token>.png")
+def payment_qr_batch(token):
+    """Gehostetes Swiss-QR-PNG für mehrere Anmeldungen in einem Vorgang (Betrag =
+    Summe der Startgelder). Zugriff über signiertes Token, nicht enumerierbar."""
+    from app.extensions import db
+    from app.services import payment_qr as payment_qr_svc
+
+    reg_ids = payment_qr_svc.load_batch_token(token)
+    if not reg_ids:
+        abort(404)
+    regs = [db.session.get(Registration, rid) for rid in reg_ids]
+    regs = [r for r in regs if r is not None]
+    if not regs:
+        abort(404)
+    try:
+        png = payment_qr_svc.payment_qr_png_for_registrations(regs)
+    except ValueError:
+        abort(404)
+    resp = current_app.response_class(png, mimetype="image/png")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp

@@ -2412,12 +2412,22 @@ def event_view(event_id):
 
         if new_regs:
             db.session.commit()
-            # Je Anmeldung eine Bestätigungs-/Eingangsmail (eigener QR-Zahlcode je
-            # Hund/Start). Fehler werden geloggt, nie an den Teilnehmer durchgereicht.
+            # Bestätigungsmail(s): nach Empfänger-E-Mail gruppieren → EINE Sammel-
+            # Mail mit EINEM Gesamt-QR (Summe der Startgelder) pro E-Mail; bei nur
+            # einem Hund die normale Einzelmail. So bekommt ein Familienkonto
+            # (geteilte E-Mail) eine Mail statt n, und man zahlt einmal.
+            from app.services.email_service import (
+                send_registration_confirmation, send_batch_registration_confirmation)
+            groups = {}
             for reg in new_regs:
+                email = reg.handler.email if reg.handler else None
+                groups.setdefault(email, []).append(reg)
+            for group in groups.values():
                 try:
-                    from app.services.email_service import send_registration_confirmation
-                    send_registration_confirmation(reg)
+                    if len(group) == 1:
+                        send_registration_confirmation(group[0])
+                    else:
+                        send_batch_registration_confirmation(group)
                 except Exception as _mail_exc:
                     current_app.logger.warning("Bestätigungsmail fehlgeschlagen: %s", _mail_exc)
 

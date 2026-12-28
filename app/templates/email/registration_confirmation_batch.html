@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 14px; color: #222; background: #f8f8f8; margin: 0; padding: 0; }
+    .wrapper { max-width: 620px; margin: 30px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .header { background: #1a5276; color: #fff; padding: 24px 32px; }
+    .header h1 { margin: 0; font-size: 20px; }
+    .header p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+    .section { padding: 24px 32px; border-bottom: 1px solid #eee; }
+    .section:last-child { border-bottom: none; }
+    .lang-label { font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    h2 { font-size: 16px; margin: 0 0 12px; color: #1a5276; }
+    .confirm-box { background: #eafaf1; border-left: 4px solid #27ae60; padding: 12px 16px; border-radius: 4px; margin: 12px 0; }
+    .payment-box { background: #fdfbe8; border-left: 4px solid #d4ac0d; padding: 12px 16px; border-radius: 4px; margin: 12px 0; white-space: pre-wrap; font-family: monospace; font-size: 13px; }
+    table.dogs { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+    table.dogs th { text-align: left; background: #eaf4fb; color: #1a5276; padding: 7px 10px; border-bottom: 2px solid #d4e6f3; }
+    table.dogs td { padding: 7px 10px; border-bottom: 1px solid #eee; }
+    table.dogs tr:last-child td { border-bottom: none; }
+    .fee-total { font-weight: bold; }
+    .qr-section { padding: 24px 32px; background: #fbfcfd; border-top: 2px solid #e4ebf1; }
+    .qr-heading { font-size: 15px; font-weight: bold; color: #1a5276; margin: 0 0 4px; }
+    .qr-sub { font-size: 12px; color: #777; margin: 0 0 14px; }
+    .qr-img-wrap { text-align: center; margin: 4px 0 16px; }
+    .qr-img-wrap img { width: 300px; height: 300px; background: #fff; padding: 12px; border: 1px solid #e4ebf1; border-radius: 6px; }
+    .qr-data { font-size: 13px; }
+    .qr-data .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #999; margin-top: 8px; }
+    .qr-data .val { font-weight: bold; color: #222; word-break: break-word; }
+    .footer { background: #f0f0f0; padding: 14px 32px; font-size: 11px; color: #999; text-align: center; }
+    .divider { border: none; border-top: 2px dashed #ddd; margin: 0; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <h1>{{ event.name }}</h1>
+    <p>{{ event.location }} &nbsp;·&nbsp; {{ event.starts_at.strftime('%d.%m.%Y') if event.starts_at }}</p>
+  </div>
+
+  {# Hunde-Tabelle: Spalten-Überschriften je Sprache übergeben #}
+  {% macro dog_table(dog_l, handler_l, cat_l, cls_l, fee_l, total_l) -%}
+    <table class="dogs">
+      <thead>
+        <tr>
+          <th>{{ dog_l }}</th>
+          <th>{{ handler_l }}</th>
+          <th>{{ cat_l }}</th>
+          <th>{{ cls_l }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><strong>{{ row.dog }}</strong></td>
+          <td>{{ row.handler }}</td>
+          <td>{{ row.category }}</td>
+          <td>{{ row.class_level }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if total_fee %}
+    <p class="fee-total">{{ total_l }}: CHF {{ "%.2f"|format(total_fee|float) }}
+      <span style="font-weight:normal;color:#777">({{ count }} × CHF {{ "%.2f"|format(entry_fee|float) }})</span>
+    </p>
+    {% endif %}
+  {%- endmacro %}
+
+  {# ── DEUTSCH ─────────────────────────────────────────────────────────────── #}
+  <div class="section">
+    <div class="lang-label">Deutsch</div>
+    {% if all_confirmed %}
+      <h2>{{ count }} Startplätze bestätigt</h2>
+      <p>Hallo {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Deine {{ count }} Anmeldungen sind <strong>bestätigt</strong>.</p></div>
+    {% else %}
+      <h2>{{ count }} Anmeldungen eingegangen</h2>
+      <p>Hallo {{ handler_name }},</p>
+      <p>Deine {{ count }} Anmeldungen wurden erfolgreich entgegengenommen.</p>
+    {% endif %}
+    {{ dog_table("Hund", "Hundeführer", "Kategorie", "Klasse", "Startgeld", "Total Startgeld") }}
+    {% if payment_info %}
+    <p>{% if any_awaiting %}Deine Startplätze werden nach Eingang des Startgeldes bestätigt. {% endif %}Zahlungsauftrag:</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif any_awaiting %}
+    <p>Deine Startplätze werden bestätigt, sobald das Startgeld eingegangen ist.</p>
+    {% endif %}
+    {% if not all_confirmed %}<p>Du erhältst eine weitere Nachricht, sobald deine Anmeldungen bestätigt wurden.</p>{% endif %}
+  </div>
+
+  <hr class="divider">
+
+  {# ── FRANÇAIS ─────────────────────────────────────────────────────────────── #}
+  <div class="section">
+    <div class="lang-label">Français</div>
+    {% if all_confirmed %}
+      <h2>{{ count }} places confirmées</h2>
+      <p>Bonjour {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Vos {{ count }} inscriptions sont <strong>confirmées</strong>.</p></div>
+    {% else %}
+      <h2>{{ count }} inscriptions reçues</h2>
+      <p>Bonjour {{ handler_name }},</p>
+      <p>Vos {{ count }} inscriptions ont bien été reçues.</p>
+    {% endif %}
+    {{ dog_table("Chien", "Conducteur", "Catégorie", "Classe", "Taxe", "Total des taxes") }}
+    {% if payment_info %}
+    <p>{% if any_awaiting %}Vos places seront confirmées après réception des taxes. {% endif %}Coordonnées de paiement :</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif any_awaiting %}
+    <p>Vos places seront confirmées dès réception des taxes de participation.</p>
+    {% endif %}
+    {% if not all_confirmed %}<p>Vous recevrez une nouvelle notification dès que vos inscriptions seront confirmées.</p>{% endif %}
+  </div>
+
+  <hr class="divider">
+
+  {# ── ENGLISH ─────────────────────────────────────────────────────────────── #}
+  <div class="section">
+    <div class="lang-label">English</div>
+    {% if all_confirmed %}
+      <h2>{{ count }} start places confirmed</h2>
+      <p>Dear {{ handler_name }},</p>
+      <div class="confirm-box"><p>✅ Your {{ count }} registrations are <strong>confirmed</strong>.</p></div>
+    {% else %}
+      <h2>{{ count }} registrations received</h2>
+      <p>Dear {{ handler_name }},</p>
+      <p>Your {{ count }} registrations have been received.</p>
+    {% endif %}
+    {{ dog_table("Dog", "Handler", "Category", "Class", "Entry fee", "Total entry fee") }}
+    {% if payment_info %}
+    <p>{% if any_awaiting %}Your start places will be confirmed once the entry fee is received. {% endif %}Payment details:</p>
+    <div class="payment-box">{{ payment_info }}</div>
+    {% elif any_awaiting %}
+    <p>Your start places will be confirmed once the entry fee has been received.</p>
+    {% endif %}
+    {% if not all_confirmed %}<p>You will receive another notification once your registrations have been confirmed.</p>{% endif %}
+  </div>
+
+  {# ── Swiss-QR-Zahlcode (ein Gesamt-QR über die Summe) ───────────────────────── #}
+  {% if bank and qr_url %}
+  <div class="qr-section">
+    <p class="qr-heading">Zahlung per QR / Paiement par QR / Payment by QR</p>
+    <p class="qr-sub">Ein QR für alle {{ count }} Anmeldungen / Un QR pour les {{ count }} inscriptions / One QR for all {{ count }} registrations</p>
+    <div class="qr-img-wrap">
+      <img src="{{ qr_url }}" alt="Swiss QR" width="300" height="300">
+    </div>
+    <div class="qr-data">
+      <div class="lbl">Empfänger / Bénéficiaire / Payee</div>
+      <div class="val">{{ bank.name }}{% if bank.address %}, {{ bank.address }}{% endif %}{% if bank.pcode or bank.city %}, {{ bank.pcode }} {{ bank.city }}{% endif %}</div>
+      <div class="lbl">IBAN</div>
+      <div class="val">{{ bank.iban }}</div>
+      <div class="lbl">Betrag / Montant / Amount</div>
+      <div class="val">{% if total_fee %}CHF {{ "%.2f"|format(total_fee|float) }}{% else %}— ({{ 'offen / ouvert / open' }}){% endif %}</div>
+      <div class="lbl">Zweck / Motif / Reference</div>
+      <div class="val">{{ qr_purpose }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    {{ event.name }} &nbsp;·&nbsp; AgilityPortal &nbsp;·&nbsp;
+    Diese E-Mail wurde automatisch generiert / Ce message a été généré automatiquement / This is an automated message.
+  </div>
+
+</div>
+</body>
+</html>

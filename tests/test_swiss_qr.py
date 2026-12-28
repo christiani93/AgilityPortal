@@ -137,3 +137,69 @@ def test_payment_qr_route_without_bank_404(app, client, database):
         reg = _make_registration(database, with_bank=False)
         token = payment_qr.make_token(reg.id)
     assert client.get(f"/pay/qr/{token}.png").status_code == 404
+
+
+# ── Sammel-QR (mehrere Anmeldungen) ──────────────────────────────────────────────
+
+def _make_two_registrations(database):
+    """Zwei Anmeldungen (2 Hunde) desselben Events/Veranstalters mit Bankangaben."""
+    club = Club(name="Verein", vereinsnummer="1234")
+    database.session.add(club)
+    database.session.flush()
+    org = Organiser(club_id=club.id, name="Veranstalter", slug="v",
+                    payment_iban="CH9300762011623852957", payment_creditor_name="Veranstalter",
+                    payment_creditor_postal_code="3000", payment_creditor_city="Bern",
+                    payment_creditor_country="CH")
+    database.session.add(org)
+    database.session.flush()
+    ev = Event(name="Testturnier", starts_at=datetime(2027, 3, 13),
+               organiser_id=org.id, entry_fee=45)
+    dog_a = Dog(name="Alpha", license_no="111", license_kind=LicenseKind.CH)
+    dog_b = Dog(name="Bravo", license_no="222", license_kind=LicenseKind.CH)
+    database.session.add_all([ev, dog_a, dog_b])
+    database.session.flush()
+    r1 = Registration(event_id=ev.id, dog_id=dog_a.id, class_level=1,
+                      category_code="Small", status=RegistrationStatus.CONFIRMED)
+    r2 = Registration(event_id=ev.id, dog_id=dog_b.id, class_level=1,
+                      category_code="Large", status=RegistrationStatus.CONFIRMED)
+    database.session.add_all([r1, r2])
+    database.session.commit()
+    return r1, r2
+
+
+def test_batch_token_roundtrip(app, database):
+    with app.app_context():
+        r1, r2 = _make_two_registrations(database)
+        token = payment_qr.make_batch_token([r1.id, r2.id])
+        assert payment_qr.load_batch_token(token) == [r1.id, r2.id]
+        assert payment_qr.load_batch_token("garbage") is None
+
+
+def test_batch_payload_sums_amount_and_structured(app, database):
+    with app.app_context():
+        r1, r2 = _make_two_registrations(database)
+        png = payment_qr.payment_qr_png_for_registrations([r1, r2])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        # Payload direkt prüfen: Typ S + Summe 90.00 (2 × 45)
+        payload = swiss_qr.build_spc_payload(
+            iban="CH9300762011623852957", creditor_name="Veranstalter",
+            creditor_address="", creditor_postal_code="3000", creditor_city="Bern",
+            amount=90.0, message=payment_qr.batch_qr_message(r1.event, [r1.dog, r2.dog]))
+        lines = payload.split("\r\n")
+        assert lines[4] == "S"
+        assert lines[18] == "90.00"
+        assert "Alpha" in lines[29] and "Bravo" in lines[29]
+
+
+def test_batch_qr_route_serves_png(app, client, database):
+    with app.app_context():
+        r1, r2 = _make_two_registrations(database)
+        token = payment_qr.make_batch_token([r1.id, r2.id])
+    resp = client.get(f"/pay/qr/batch/{token}.png")
+    assert resp.status_code == 200
+    assert resp.mimetype == "image/png"
+    assert resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_batch_qr_route_bad_token_404(client):
+    assert client.get("/pay/qr/batch/not-a-real-token.png").status_code == 404

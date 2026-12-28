@@ -114,6 +114,92 @@ def send_registration_confirmation(registration) -> None:
         log.warning("send_registration_confirmation fehlgeschlagen: %s", exc)
 
 
+def send_batch_registration_confirmation(registrations) -> None:
+    """Sendet EINE Sammel-Bestätigungsmail für mehrere in einem Vorgang erstellte
+    Anmeldungen desselben Empfängers (gleiche Handler-E-Mail), mit EINEM Gesamt-QR
+    über die Summe der Startgelder. Der Aufrufer gruppiert bereits nach E-Mail.
+
+    Bei genau einer Anmeldung → normale Einzelmail. Fehlt der Empfänger, wird je
+    Anmeldung einzeln versandt. Fehler werden geloggt, nie weitergereicht."""
+    try:
+        from app.services import mailer, payment_qr
+        from app.models import RegistrationStatus
+
+        regs = [r for r in registrations if r is not None]
+        if not regs:
+            return
+        if len(regs) == 1:
+            return send_registration_confirmation(regs[0])
+
+        event = regs[0].event
+        handler = regs[0].handler
+        if not handler or not handler.email:
+            for r in regs:
+                send_registration_confirmation(r)
+            return
+        handler_name = f"{handler.first_name} {handler.last_name}".strip() or handler.email
+
+        rows = []
+        for r in regs:
+            r_handler = r.handler
+            rows.append({
+                "dog": r.dog.name if r.dog else "—",
+                "handler": (f"{r_handler.first_name} {r_handler.last_name}".strip()
+                            if r_handler else ""),
+                "category": r.category_code or "—",
+                "class_level": r.class_level or "—",
+                "confirmed": r.status == RegistrationStatus.CONFIRMED,
+            })
+        all_confirmed = all(r.status == RegistrationStatus.CONFIRMED for r in regs)
+        any_awaiting = any((r.status != RegistrationStatus.CONFIRMED)
+                           and event.requires_payment_confirmation for r in regs)
+
+        # Gesamt-QR (ein Betrag = Summe der Startgelder), nur wenn Bankangaben da.
+        organiser = event.organiser
+        bank = None
+        qr_url = None
+        qr_purpose = None
+        total_fee = (float(event.entry_fee) * len(regs)) if event.entry_fee else None
+        if organiser and organiser.has_payment_qr:
+            bank = {
+                "name":   organiser.payment_creditor_name,
+                "iban":   organiser.payment_iban,
+                "address": organiser.payment_creditor_address,
+                "pcode":  organiser.payment_creditor_postal_code,
+                "city":   organiser.payment_creditor_city,
+            }
+            qr_url = payment_qr.batch_payment_qr_url(regs)
+            qr_purpose = payment_qr.batch_qr_message(event, [r.dog for r in regs])
+
+        html_body = render_template(
+            "email/registration_confirmation_batch.html",
+            event=event, handler_name=handler_name, rows=rows,
+            count=len(regs), all_confirmed=all_confirmed, any_awaiting=any_awaiting,
+            entry_fee=event.entry_fee, total_fee=total_fee,
+            payment_info=event.payment_info,
+            bank=bank, qr_url=qr_url, qr_purpose=qr_purpose,
+        )
+
+        reply_to = None
+        if event.organiser_club and event.organiser_club.email:
+            reply_to = event.organiser_club.email
+        if all_confirmed:
+            subject = f"{len(regs)} Anmeldungen bestätigt / confirmées / confirmed – {event.name}"
+        else:
+            subject = f"{len(regs)} Anmeldungen eingegangen / reçues / received – {event.name}"
+
+        ok = mailer.send_email(
+            to=handler.email, subject=subject, html=html_body,
+            reply_to=reply_to, to_name=handler_name,
+        )
+        if ok:
+            log.info("Sammel-Anmeldemail (%d Anmeldungen) gesendet an %s",
+                     len(regs), handler.email)
+
+    except Exception as exc:
+        log.warning("send_batch_registration_confirmation fehlgeschlagen: %s", exc)
+
+
 # ── Newsletter Double-Opt-in ─────────────────────────────────────────────────
 
 def send_newsletter_doi(person, confirm_url: str) -> None:

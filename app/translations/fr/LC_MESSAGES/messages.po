@@ -3157,8 +3157,8 @@ msgstr "Demi-finales"
 msgid "KO-Bracket"
 msgstr "Tableau KO"
 
-#: app/templates/public/ko_live.html:2 app/templates/public/ko_live.html:7
-#: app/templates/public/overview.html:97 app/templates/club/event_live.html:16
+#: app/templates/club/event_live.html:16 app/templates/public/ko_live.html:2
+#: app/templates/public/ko_live.html:7 app/templates/public/overview.html:97
 msgid "American-Finale live"
 msgstr "Finale américaine – en direct"
 
@@ -3279,27 +3279,6 @@ msgstr "Juniors"
 msgid "Nachrücker"
 msgstr "Remplaçant"
 
-# base.html
-#~ msgid "Vereinsportal"
-#~ msgstr "Portail du club"
-
-# club/profile_dogs.html
-#~ msgid "Registrierte Hunde"
-#~ msgstr "Chiens enregistrés"
-
-#~ msgid "Lizenztyp"
-#~ msgstr "Type de licence"
-
-#~ msgid "Ein Hund mit dieser Lizenznummer ist bereits registriert."
-#~ msgstr "Un chien avec ce numéro de licence est déjà enregistré."
-
-#~ msgid "Vollständige Startliste"
-#~ msgstr "Liste de départ complète"
-
-#~ msgid "Führer/in"
-#~ msgstr "Conducteur/trice"
-
-
 msgid "Teilnehmerliste Tierschutz (CSV)"
 msgstr "Liste des participants (protection animale, CSV)"
 
@@ -3363,9 +3342,11 @@ msgstr "prête à ouvrir un tournoi."
 msgid "Jetzt eröffnen"
 msgstr "Ouvrir maintenant"
 
+#, python-format
 msgid "Mit Reservation #%(id)s verknüpft."
 msgstr "Lié à la réservation #%(id)s."
 
+#, python-format
 msgid "Turnier erstellt, aber Reservation-Verknüpfung fehlgeschlagen: %(err)s"
 msgstr "Tournoi créé, mais le lien avec la réservation a échoué : %(err)s"
 
@@ -3423,6 +3404,7 @@ msgstr "Forcer l'export malgré des données obligatoires manquantes ?"
 msgid "Trotzdem exportieren (Override)"
 msgstr "Exporter quand même (override)"
 
+#, python-format
 msgid "Export nicht möglich — es fehlen noch Pflichtangaben: %(items)s. Bitte zuerst die Turnier-Checkliste vervollständigen."
 msgstr "Export impossible — il manque encore des données obligatoires : %(items)s. Veuillez d'abord compléter la liste de préparation."
 
@@ -3441,6 +3423,7 @@ msgstr "Créer les épreuves Agility et Jumping selon les catégories TKAMO ? Le
 msgid "Keine Kategorien/Klassen aus dem TKAMO-Import erkannt. Lade zuerst die TKAMO-Daten."
 msgstr "Aucune catégorie/classe reconnue dans l'import TKAMO. Chargez d'abord les données TKAMO."
 
+#, python-format
 msgid "%(n)s Lauf/Läufe aus TKAMO-Daten angelegt."
 msgstr "%(n)s épreuve(s) créée(s) depuis les données TKAMO."
 
@@ -3450,5 +3433,74 @@ msgstr "Aucune épreuve créée."
 msgid "Läufe gemäss den TKAMO-Daten anlegen (Agility, Jumping, ggf. Open)? Bestehende Läufe bleiben erhalten."
 msgstr "Créer les épreuves selon les données TKAMO (Agility, Jumping, Open le cas échéant) ? Les épreuves existantes sont conservées."
 
-msgid "Bemerkungen"
-msgstr "Remarques"
+msgid "Läufer"
+msgstr "Conducteur"
+
+msgid "Kategorie fehlt"
+msgstr "Catégorie manquante"
+
+msgid "Bereits angemeldet"
+msgstr "Déjà inscrit"
+
+msgid "bereits angemeldet"
+msgstr "déjà inscrit"
+
+msgid "Wähle die Hunde aus, die du anmelden möchtest — du kannst mehrere auf einmal anmelden."
+msgstr "Sélectionne les chiens que tu souhaites inscrire — tu peux en inscrire plusieurs à la fois."
+
+msgid "Der Läufer ist je Hund vorbelegt (Besitzer); weitere Läufer verwaltest du unter „Meine Läufer\"."
+msgstr "Le conducteur est prérempli par chien (propriétaire) ; tu gères d’autres conducteurs sous « Mes conducteurs »."
+
+msgid "Bitte wähle mindestens einen Hund zum Anmelden aus."
+msgstr "Merci de sélectionner au moins un chien à inscrire."
+
+#, python-format
+msgid "kein Lauf in Kategorie %(cat)s Klasse %(cls)s"
+msgstr "aucune épreuve en catégorie %(cat)s classe %(cls)s"
+
+msgid "Kategorie fehlt im Profil"
+msgstr "catégorie manquante dans le profil"
+
+#, python-format
+msgid "%(n)d Anmeldung(en) erfolgreich: %(dogs)s"
+msgstr "%(n)d inscription(s) réussie(s) : %(dogs)s"
+
+#, python-format
+msgid "%(dog)s konnte nicht angemeldet werden: %(reason)s"
+msgstr "%(dog)s n’a pas pu être inscrit : %(reason)s"
+
+msgid "Keine Anmeldung vorgenommen."
+msgstr "Aucune inscription effectuée."
+
+msgid "Eine Klassenänderung hier aktualisiert automatisch das Hundeprofil."
+msgstr "Une modification de classe ici met automatiquement à jour le profil du chien."
+
+msgid "Ich akzeptiere die"
+msgstr "J’accepte le"
+
+msgid "Wettkampfordnung (WKO)"
+msgstr "règlement de compétition (WKO)"
+
+msgid "Freiwillig. Du erhältst eine Bestätigungsmail; erst nach dem Klick darin bist du angemeldet."
+msgstr "Facultatif. Tu recevras un e-mail de confirmation ; tu ne seras abonné qu’après avoir cliqué sur le lien qu’il contient."
+
+# base.html
+#~ msgid "Vereinsportal"
+#~ msgstr "Portail du club"
+
+# club/profile_dogs.html
+#~ msgid "Registrierte Hunde"
+#~ msgstr "Chiens enregistrés"
+
+#~ msgid "Lizenztyp"
+#~ msgstr "Type de licence"
+
+#~ msgid "Ein Hund mit dieser Lizenznummer ist bereits registriert."
+#~ msgstr "Un chien avec ce numéro de licence est déjà enregistré."
+
+#~ msgid "Vollständige Startliste"
+#~ msgstr "Liste de départ complète"
+
+#~ msgid "Führer/in"
+#~ msgstr "Conducteur/trice"
+
