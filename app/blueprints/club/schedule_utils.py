@@ -550,8 +550,10 @@ def ring_names(ring_count: int) -> list:
 
 def auto_title(discipline: str, category_code: str, class_level: int) -> str:
     disc = _(DISCIPLINE_LABELS.get((discipline or "").lower(), discipline or ""))
-    cat  = category_code or ""
-    return f"{disc} {cat} {_('Kl.')} {class_level}"
+    # Gemischte Läufe: Kategorie und/oder Klasse können NULL sein → kein "None".
+    cat = category_code or _("Alle Kat.")
+    cls = f"{_('Kl.')} {class_level}" if class_level else _("alle Kl.")
+    return f"{disc} {cat} {cls}".replace("  ", " ").strip()
 
 
 def sort_key_category(category_code: str) -> int:

@@ -3515,6 +3515,12 @@ msgstr "Creates one Open run per category (L/I/M/S), all classes mixed. The text
 msgid "z.B. Best of Day / Januarloch"
 msgstr "e.g. Best of Day / Januarloch"
 
+msgid "Alle Kat."
+msgstr "All cat."
+
+msgid "alle Kl."
+msgstr "all cl."
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Club Portal"

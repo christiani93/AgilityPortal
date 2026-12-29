@@ -23,12 +23,12 @@ def link_block_to_run(block):
     if block.block_type not in (None, "run") or not block.discipline:
         return None
     if block.category_code is None or block.class_level is None:
-        # Gemischter Block (z.B. "Open Best of Day" über alle Kategorien/
-        # Klassen hinweg) – EventRun.category/class_level sind NOT NULL,
-        # ein solcher Block kann also keinem einzelnen EventRun entsprechen.
-        # Richter wird in diesem Fall direkt am Block gesetzt (siehe
-        # schedule_block_set_judge), hier nur sauber abbrechen statt die
-        # NOT-NULL-Constraint crashen zu lassen.
+        # Gemischter Block (z.B. "Open Best of Day" über alle Klassen einer
+        # Kategorie, oder voll gemischt). EventRun.category/class_level sind
+        # zwar NULL-bar, aber ein find-or-create über eine offene Achse wäre
+        # mehrdeutig (mehrere gemischte Läufe teilen denselben NULL-Schlüssel).
+        # Darum bewusst KEIN Einzel-Lauf-Link; der Richter wird direkt am Block
+        # gesetzt (siehe schedule_block_set_judge).
         return None
     run_type = (block.discipline or "").lower()
     category = _CODE_CATEGORY_MAP.get(block.category_code, block.category_code)

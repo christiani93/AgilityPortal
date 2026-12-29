@@ -3805,10 +3805,18 @@ def request_reject(req_id):
 def _effective_participant_count(block, counts):
     """Teilnehmerzahl für die Zeitplan-Berechnung: manueller Override am Block
     hat Vorrang vor der aus Registration gezählten Zahl (z.B. extern organisierte
-    Events ohne Online-Anmeldung im Portal)."""
+    Events ohne Online-Anmeldung im Portal).
+
+    Gemischte Blöcke (category_code und/oder class_level NULL, z.B. ein Open-Lauf
+    über alle Klassen einer Kategorie) summieren über die offene(n) Achse(n):
+    NULL = "alle" → zähle jede passende (category_code, class_level)-Gruppe."""
     if block.participant_count_override is not None:
         return block.participant_count_override
-    return counts.get((block.category_code, block.class_level), 0)
+    cat, cls = block.category_code, block.class_level
+    if cat is not None and cls is not None:
+        return counts.get((cat, cls), 0)
+    return sum(n for (c, l), n in counts.items()
+               if (cat is None or c == cat) and (cls is None or l == cls))
 
 
 def _participant_counts_for_event(event_id):
@@ -3904,17 +3912,26 @@ def event_schedule(event_id):
     # discipline-Vergleich case-insensitiv (EventRun.run_type ist lowercase,
     # ScheduleBlock.discipline kann je nach Anlage-Weg anders geschrieben sein)
     scheduled_keys = {
-        ((b.discipline or "").lower(), b.category_code, str(b.class_level)) for b in all_blocks
+        ((b.discipline or "").lower(),
+         b.category_code,            # None = gemischt über Kategorien
+         b.class_level)              # None = gemischt über Klassen
+        for b in all_blocks
     }
-    # Gemischte Läufe (category/class_level NULL) erscheinen NICHT in der
-    # Planungsliste: sie werden bewusst nicht per EventRun-Button verknüpft
-    # (Schedule-Block-Verknüpfung unverändert, Mixed-Block via manuellem
-    # Workaround / Richter am Block — s. a700cf5).
+
+    def _run_sched_key(r):
+        # Gleicher Schlüssel wie beim Block: Kategorie-Code ("Large") + Klasse,
+        # NULL bleibt NULL (gemischt). So verschwindet ein gemischter Lauf aus
+        # der Planungsliste, sobald sein Block angelegt ist.
+        return ((r.run_type or "").lower(),
+                _CATEGORY_CODE_MAP.get(r.category, r.category) if r.category else None,
+                r.class_level)
+
+    # Alle noch nicht eingeplanten Läufe — inkl. gemischter Open-/Spiel-Läufe
+    # (Kategorie und/oder Klasse NULL). Gemischte Blöcke verknüpfen keinen
+    # einzelnen EventRun (Richter am Block, s. link_block_to_run), lassen sich
+    # aber ganz normal in den Zeitplan einfügen.
     unscheduled_runs = sorted(
-        [r for r in event.runs
-         if r.category and r.class_level
-         and ((r.run_type or "").lower(), _CATEGORY_CODE_MAP.get(r.category, r.category), str(r.class_level))
-         not in scheduled_keys],
+        [r for r in event.runs if _run_sched_key(r) not in scheduled_keys],
         key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
 
@@ -4074,16 +4091,19 @@ def schedule_block_add(event_id):
         from app.services.schedule_service import link_block_to_run
 
         run_type    = request.form.get("run_type", "agility")
-        class_level = request.form.get("class_level", 1, type=int)
+        # Leere Klasse (gemischter Lauf) → NULL statt Default 1.
+        cl_raw      = (request.form.get("class_level") or "").strip()
+        class_level = int(cl_raw) if cl_raw.isdigit() else None
         # Preset: alle vier Kategorien in einer Reihenfolge auf einen Klick anlegen.
         category_order = (request.form.get("category_order") or "").strip().upper()
         _ORDER_PRESETS = {"SMIL": ["S", "M", "I", "L"], "LIMS": ["L", "I", "M", "S"]}
+        # Leere Kategorie (gemischt über Kategorien) → "" → category_code NULL.
         cats = _ORDER_PRESETS.get(category_order) or [request.form.get("category", "L")]
 
         created = skipped = 0
         idx = max_idx
         for cat in cats:
-            category_code = _CATEGORY_CODE_MAP.get(cat, cat)
+            category_code = _CATEGORY_CODE_MAP.get(cat, cat) if cat else None
             # Doppelt eintragen verhindern
             existing = db.session.execute(
                 db.select(ScheduleBlock).filter_by(

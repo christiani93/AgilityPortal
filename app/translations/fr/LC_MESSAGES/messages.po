@@ -3514,6 +3514,12 @@ msgstr "Crée une manche Open par catégorie (L/I/M/S), toutes classes mixtes. L
 msgid "z.B. Best of Day / Januarloch"
 msgstr "p. ex. Best of Day / Januarloch"
 
+msgid "Alle Kat."
+msgstr "Toutes cat."
+
+msgid "alle Kl."
+msgstr "toutes cl."
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Portail du club"
