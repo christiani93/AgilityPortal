@@ -64,7 +64,9 @@ def send_registration_confirmation(registration) -> None:
         bank = None
         qr_url = None
         qr_purpose = None
-        if organiser and organiser.has_payment_qr:
+        # Bei AFTER_DEADLINE (Zuteilung nach Anmeldeschluss) enthält die Eingangs-
+        # bestätigung KEINEN Zahlteil — QR/Bank gehen erst bei der Zuteilung raus.
+        if organiser and organiser.has_payment_qr and not event.defers_payment_until_deadline:
             from app.services import payment_qr
             bank = {
                 "name":   organiser.payment_creditor_name,
@@ -160,7 +162,8 @@ def send_batch_registration_confirmation(registrations) -> None:
         qr_url = None
         qr_purpose = None
         total_fee = (float(event.entry_fee) * len(regs)) if event.entry_fee else None
-        if organiser and organiser.has_payment_qr:
+        # AFTER_DEADLINE: kein Zahlteil in der Eingangsbestätigung (s. Einzelmail).
+        if organiser and organiser.has_payment_qr and not event.defers_payment_until_deadline:
             bank = {
                 "name":   organiser.payment_creditor_name,
                 "iban":   organiser.payment_iban,

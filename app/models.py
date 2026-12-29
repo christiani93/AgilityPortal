@@ -34,6 +34,10 @@ class RegistrationStatus(enum.Enum):
     SUBMITTED = "SUBMITTED"
     CONFIRMED = "CONFIRMED"
     CANCELLED = "CANCELLED"
+    # Warteliste (Überbuchung / Zuteilung nach Anmeldeschluss): angemeldet, aber
+    # (noch) kein Startplatz. Zahlungsinfo folgt erst bei Zuteilung durch den
+    # Veranstalter. Siehe ConfirmationPolicy.AFTER_DEADLINE.
+    WAITLIST = "WAITLIST"
 
 
 class TkaMasterStatus(enum.Enum):
@@ -80,15 +84,21 @@ class BillingMode(enum.Enum):
 class ConfirmationPolicy(enum.Enum):
     """Regel, wann eine Anmeldung als bestätigter Startplatz zählt.
 
-    AUTO       = Startplatz gilt sofort mit der Anmeldung als bestätigt.
-    ON_PAYMENT = Startplatz gilt erst als bestätigt, wenn der Veranstalter den
-                 Zahlungseingang erfasst hat.
+    AUTO           = Startplatz gilt sofort mit der Anmeldung als bestätigt.
+    ON_PAYMENT     = Startplatz gilt erst als bestätigt, wenn der Veranstalter den
+                     Zahlungseingang erfasst hat.
+    AFTER_DEADLINE = Zuteilung + Zahlungsinfo erst NACH Anmeldeschluss: bis dahin
+                     nur Eingangsbestätigung OHNE QR; Überbuchung → Warteliste;
+                     der Veranstalter wählt die Starter, dann geht die QR-/Zahlungs-
+                     mail an die Bestätigten. (Aktive Zuteilungs-/Warteliste-Mechanik
+                     folgt mit dem Self-Service-Gate — s. project_registration_waitlist_overbooking.)
 
     Massgeblich ist die Veranstalter-Voreinstellung (`Organiser.default_confirmation_policy`);
     ein Event kann sie via `Event.confirmation_policy` übersteuern (NULL = erben).
     """
     AUTO = "AUTO"
     ON_PAYMENT = "ON_PAYMENT"
+    AFTER_DEADLINE = "AFTER_DEADLINE"
 
 
 class WmQualiStatus(enum.Enum):
@@ -722,6 +732,13 @@ class Event(db.Model):
     def requires_payment_confirmation(self):
         """True, wenn Startplätze erst nach erfasstem Zahlungseingang bestätigt werden."""
         return self.effective_confirmation_policy == ConfirmationPolicy.ON_PAYMENT
+
+    @property
+    def defers_payment_until_deadline(self):
+        """True, wenn Zuteilung + Zahlungsinfo erst nach Anmeldeschluss erfolgen
+        (ConfirmationPolicy.AFTER_DEADLINE). Dann enthält die Eingangsbestätigung
+        KEINEN QR-/Zahlteil; der geht erst bei der Zuteilung durch den Veranstalter raus."""
+        return self.effective_confirmation_policy == ConfirmationPolicy.AFTER_DEADLINE
 
 
 def split_events_upcoming_past(events_sorted_asc):

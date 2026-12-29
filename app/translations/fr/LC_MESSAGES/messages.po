@@ -3520,6 +3520,9 @@ msgstr "Toutes cat."
 msgid "alle Kl."
 msgstr "toutes cl."
 
+msgid "Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)"
+msgstr "Attribution et paiement après la clôture des inscriptions (liste d'attente)"
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Portail du club"

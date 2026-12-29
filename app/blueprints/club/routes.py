@@ -261,6 +261,7 @@ def organiser_settings():
         policies=[(p.value, label) for p, label in (
             (ConfirmationPolicy.AUTO, _("Sofort bestätigt (mit der Anmeldung)")),
             (ConfirmationPolicy.ON_PAYMENT, _("Erst nach Zahlungseingang")),
+            (ConfirmationPolicy.AFTER_DEADLINE, _("Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)")),
         )],
         is_superadmin=current_user.is_superadmin,
     )

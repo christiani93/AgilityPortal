@@ -80,6 +80,7 @@ class EventForm(FlaskForm):
             ("", _("Standard des Veranstalters")),
             ("AUTO", _("Sofort bestätigt (mit der Anmeldung)")),
             ("ON_PAYMENT", _("Erst nach Zahlungseingang")),
+            ("AFTER_DEADLINE", _("Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)")),
         ],
         validators=[Optional()],
     )
