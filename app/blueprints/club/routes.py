@@ -830,6 +830,7 @@ def event_duplicate_as_test(event_id):
         nr = EventRun(
             event_id=copy.id, run_type=r.run_type, category=r.category,
             class_level=r.class_level, is_final=r.is_final, judge_id=r.judge_id,
+            label_suffix=r.label_suffix,
         )
         db.session.add(nr)
         db.session.flush()
@@ -1305,59 +1306,46 @@ def event_run_add(event_id):
     form = EventRunForm()
     if form.validate_on_submit():
         is_final = form.is_final.data
+        suffix = (form.label_suffix.data or "").strip() or None
+        # Kategorie- und Klassen-Achse sind unabhängig NULL-bar:
+        #   category=""  → Kategorie gemischt (NULL)
+        #   class_mixed  → Klassen gemischt (class_level=NULL), EIN Lauf
+        # "Open Best of Day pro Kategorie" = echte Kategorie + class_mixed.
+        category = form.category.data or None
+        if form.class_mixed.data:
+            class_levels = [None]
+        elif form.class_level.data:
+            class_levels = list(form.class_level.data)
+        else:
+            flash(_("Bitte mindestens eine Klasse wählen oder die Option "
+                    "Klassen gemischt ankreuzen."), "warning")
+            return redirect(url_for("club.event_detail", event_id=event_id))
+
         added = 0
         skipped = 0
-        if form.category.data == "":
-            # Gemischter Lauf ("Open Best of Day"): EIN Lauf ohne feste
-            # Kategorie/Klasse (category=NULL, class_level=NULL). Die gewählten
-            # Klassen-Checkboxen werden hier bewusst ignoriert.
+        for class_level in class_levels:
             existing = db.session.execute(
                 db.select(EventRun).filter_by(
                     event_id=event_id,
                     run_type=form.run_type.data,
-                    category=None,
-                    class_level=None,
+                    category=category,
+                    class_level=class_level,
                     is_final=is_final,
+                    label_suffix=suffix,
                 )
             ).scalar_one_or_none()
             if existing:
                 skipped += 1
-            else:
-                db.session.add(EventRun(
-                    event_id=event_id,
-                    run_type=form.run_type.data,
-                    category=None,
-                    class_level=None,
-                    is_final=is_final,
-                ))
-                added += 1
-        elif not form.class_level.data:
-            # Echte Kategorie, aber keine Klasse gewählt (class_level ist jetzt
-            # Optional im Formular) → zurück mit Hinweis.
-            flash(_("Bitte mindestens eine Klasse wählen."), "warning")
-            return redirect(url_for("club.event_detail", event_id=event_id))
-        else:
-            for class_level in form.class_level.data:
-                existing = db.session.execute(
-                    db.select(EventRun).filter_by(
-                        event_id=event_id,
-                        run_type=form.run_type.data,
-                        category=form.category.data,
-                        class_level=class_level,
-                        is_final=is_final,
-                    )
-                ).scalar_one_or_none()
-                if existing:
-                    skipped += 1
-                    continue
-                db.session.add(EventRun(
-                    event_id=event_id,
-                    run_type=form.run_type.data,
-                    category=form.category.data,
-                    class_level=class_level,
-                    is_final=is_final,
-                ))
-                added += 1
+                continue
+            db.session.add(EventRun(
+                event_id=event_id,
+                run_type=form.run_type.data,
+                category=category,
+                class_level=class_level,
+                is_final=is_final,
+                label_suffix=suffix,
+            ))
+            added += 1
         db.session.commit()
         if added:
             flash(_("%(n)s Lauf/Läufe hinzugefügt.", n=added), "success")

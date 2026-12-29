@@ -106,9 +106,9 @@ def test_run_add_no_class_selected_is_rejected(app):
         assert len(runs) == 0
 
 
-def test_run_add_mixed_category_creates_single_nullable_run(app):
-    """Gemischter Lauf ("Open Best of Day"): leere Kategorie → EIN Lauf mit
-    category=NULL / class_level=NULL, unabhängig von angekreuzten Klassen."""
+def test_run_add_fully_mixed_run_via_class_mixed(app):
+    """Vollständig gemischt ("Open Best of Day"): leere Kategorie + Klassen
+    gemischt → EIN Lauf mit category=NULL / class_level=NULL."""
     with app.app_context():
         app.config["WTF_CSRF_ENABLED"] = False
         event_id, admin_id = _seed_event()
@@ -117,8 +117,7 @@ def test_run_add_mixed_category_creates_single_nullable_run(app):
 
         resp = client.post(
             f"/club/events/{event_id}/runs/add",
-            # Klassen angekreuzt, werden aber bei Gemischt ignoriert.
-            data={"run_type": "open", "category": "", "class_level": ["1", "2"]},
+            data={"run_type": "open", "category": "", "class_mixed": "y"},
             follow_redirects=True,
         )
         assert resp.status_code == 200
@@ -129,6 +128,55 @@ def test_run_add_mixed_category_creates_single_nullable_run(app):
         assert runs[0].run_type == "open"
         assert runs[0].category is None
         assert runs[0].class_level is None
+
+
+def test_run_add_best_of_day_per_category(app):
+    """Open Best of Day pro Kategorie: echte Kategorie + Klassen gemischt →
+    EIN Lauf mit category gesetzt, class_level=NULL; Zusatztext im Label."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, admin_id = _seed_event()
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.post(
+            f"/club/events/{event_id}/runs/add",
+            data={"run_type": "open", "category": "L", "class_mixed": "y",
+                  "label_suffix": "Best of Day"},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        runs = db.session.execute(
+            db.select(M.EventRun).filter_by(event_id=event_id)
+        ).scalars().all()
+        assert len(runs) == 1
+        assert runs[0].category == "L"
+        assert runs[0].class_level is None
+        assert runs[0].label_suffix == "Best of Day"
+        assert "Best of Day" in runs[0].label
+        assert "None" not in runs[0].label
+
+
+def test_run_add_mixed_category_specific_class(app):
+    """Nur Klasse bestimmt: leere Kategorie + konkrete Klassen → je ein Lauf
+    mit category=NULL, class_level gesetzt (klassenübergreifend über Grössen)."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        event_id, admin_id = _seed_event()
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.post(
+            f"/club/events/{event_id}/runs/add",
+            data={"run_type": "open", "category": "", "class_level": ["1", "2"]},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        runs = db.session.execute(
+            db.select(M.EventRun).filter_by(event_id=event_id)
+        ).scalars().all()
+        assert {r.class_level for r in runs} == {1, 2}
+        assert all(r.category is None for r in runs)
 
 
 def test_run_add_mixed_run_is_deduplicated(app):
@@ -144,7 +192,7 @@ def test_run_add_mixed_run_is_deduplicated(app):
 
         resp = client.post(
             f"/club/events/{event_id}/runs/add",
-            data={"run_type": "open", "category": "", "class_level": []},
+            data={"run_type": "open", "category": "", "class_mixed": "y"},
             follow_redirects=True,
         )
         assert resp.status_code == 200

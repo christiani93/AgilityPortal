@@ -10,7 +10,7 @@
   {% if run.run_type == 'agility' %}<span class="badge bg-primary me-1">Agi</span>
   {% elif run.run_type == 'jumping' %}<span class="badge bg-success me-1">Jump</span>
   {% else %}<span class="badge bg-warning text-dark me-1">{{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}</span>{% endif %}
-  {% if run.category %}{{ run.CATEGORY_LABELS.get(run.category, run.category) }} · {{ _('Kl.') }} {{ run.class_level }}{% else %}{{ _('Gemischt') }}{% endif %}
+  {% if run.category %}{{ run.CATEGORY_LABELS.get(run.category, run.category) }}{% else %}{{ _('Gemischt') }}{% endif %}{% if run.class_level %} · {{ _('Kl.') }} {{ run.class_level }}{% endif %}{% if run.label_suffix %} <span class="text-muted">({{ run.label_suffix }})</span>{% endif %}
 </div>
 {% endmacro %}
 
@@ -859,6 +859,7 @@
             {% else %}<span class="badge bg-warning text-dark">{{ run.RUN_TYPE_LABELS.get(run.run_type, run.run_type) }}</span>{% endif %}
           </td>
           <td>{{ run.CATEGORY_LABELS.get(run.category, run.category) if run.category else _('Gemischt') }}
+            {% if run.label_suffix %}<span class="text-muted small">({{ run.label_suffix }})</span>{% endif %}
             {% if run.is_final %}<span class="badge bg-dark ms-1">{{ _('Final') }}</span>{% endif %}
           </td>
           <td>{% if run.class_level %}{{ _('Klasse') }} {{ run.class_level }}{% else %}—{% endif %}</td>
@@ -923,14 +924,23 @@
         </div>
         <div class="col-auto">
           {{ run_form.class_level.label(class="form-label mb-1 small d-block") }}
-          <div class="d-flex gap-2">
+          <div class="d-flex gap-2 align-items-center">
             {% for subfield in run_form.class_level %}
             <div class="form-check form-check-inline me-0">
               {{ subfield(class="form-check-input") }}
               {{ subfield.label(class="form-check-label small") }}
             </div>
             {% endfor %}
+            <div class="form-check form-check-inline me-0 ps-2 border-start">
+              {{ run_form.class_mixed(class="form-check-input") }}
+              {{ run_form.class_mixed.label(class="form-check-label small") }}
+            </div>
           </div>
+        </div>
+        <div class="col-auto">
+          {{ run_form.label_suffix.label(class="form-label mb-1 small d-block") }}
+          {{ run_form.label_suffix(class="form-control form-control-sm",
+             placeholder=_('z.B. Best of Day'), style="width:12rem;") }}
         </div>
         <div class="col-auto">
           <div class="form-check">
@@ -950,6 +960,10 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-jumping">{{ _('Alle Jumping') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-standard">{{ _('Standard (Agi+Jump S/M/I/L × 1/2/3)') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-selected">{{ _('Alle Kategorien/Klassen (oben gewählter Typ)') }}</button>
+        <button type="button" class="btn btn-outline-warning btn-sm" id="btn-add-open-per-cat">{{ _('Open Best of Day pro Kategorie (L/I/M/S, Klassen gemischt)') }}</button>
+      </div>
+      <div class="form-text text-muted mt-1">
+        {{ _('„Open Best of Day pro Kategorie" legt je einen Open-Lauf pro Grösse an (Klassen gemischt). Den Zusatztext aus dem Feld oben (sonst „Best of Day") hängt er ans Lauf-Label.') }}
       </div>
     </div>
   </div>
@@ -1376,13 +1390,20 @@ document.querySelectorAll('.dnd-list').forEach(list => {
 });
 
 // Bulk-Buttons (Läufe hinzufügen)
+// Eine "run"-Zeile ist entweder [type, cat, cls] (klassenspezifisch) oder ein
+// Objekt {type, cat, mixed:true, suffix} für gemischte Läufe (class_mixed).
 async function submitSequential(runs) {
   for (let i = 0; i < runs.length; i++) {
-    const [type, cat, cls] = runs[i];
+    const r = runs[i];
+    const fields = Array.isArray(r)
+      ? [['run_type', r[0]], ['category', r[1]], ['class_level', r[2]]]
+      : [['run_type', r.type], ['category', r.cat],
+         ...(r.mixed ? [['class_mixed', 'y']] : [['class_level', r.cls]]),
+         ...(r.suffix ? [['label_suffix', r.suffix]] : [])];
     const form = document.createElement('form');
     form.method = 'post';
     form.action = `/club/events/${EVENT_ID}/runs/add`;
-    [['csrf_token', CSRF], ['run_type', type], ['category', cat], ['class_level', cls]].forEach(([n, v]) => {
+    [['csrf_token', CSRF], ...fields].forEach(([n, v]) => {
       const inp = document.createElement('input');
       inp.type = 'hidden'; inp.name = n; inp.value = v;
       form.appendChild(inp);
@@ -1408,6 +1429,12 @@ document.getElementById('btn-add-standard').addEventListener('click', () =>
 document.getElementById('btn-add-all-selected').addEventListener('click', () => {
   const type = document.querySelector('#add-run-panel [name=run_type]').value;
   submitSequential(CATS.flatMap(c => CLS.map(k => [type,c,k])));
+});
+// Open Best of Day pro Kategorie: je 1 Open-Lauf pro Grösse, Klassen gemischt.
+// Zusatztext aus dem Feld (sonst "Best of Day").
+document.getElementById('btn-add-open-per-cat').addEventListener('click', () => {
+  const sfx = (document.querySelector('#add-run-panel [name=label_suffix]')?.value || '').trim() || 'Best of Day';
+  submitSequential(CATS.map(c => ({type:'open', cat:c, mixed:true, suffix:sfx})));
 });
 </script>
 {% endblock %}

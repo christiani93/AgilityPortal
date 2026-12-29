@@ -3485,6 +3485,27 @@ msgstr "Competition Rules (WKO)"
 msgid "Freiwillig. Du erhältst eine Bestätigungsmail; erst nach dem Klick darin bist du angemeldet."
 msgstr "Optional. You will receive a confirmation email; you are only subscribed after clicking the link in it."
 
+msgid "— Alle Kategorien (gemischt) —"
+msgstr "— All categories (mixed) —"
+
+msgid "Klassen gemischt (ein Lauf)"
+msgstr "Classes mixed (single run)"
+
+msgid "Zusatz (optional)"
+msgstr "Suffix (optional)"
+
+msgid "z.B. Best of Day"
+msgstr "e.g. Best of Day"
+
+msgid "Open Best of Day pro Kategorie (L/I/M/S, Klassen gemischt)"
+msgstr "Open Best of Day per category (L/I/M/S, classes mixed)"
+
+msgid "„Open Best of Day pro Kategorie\" legt je einen Open-Lauf pro Grösse an (Klassen gemischt). Den Zusatztext aus dem Feld oben (sonst „Best of Day\") hängt er ans Lauf-Label."
+msgstr "“Open Best of Day per category” creates one Open run per size (classes mixed). The suffix from the field above (otherwise “Best of Day”) is appended to the run label."
+
+msgid "Bitte mindestens eine Klasse wählen oder die Option Klassen gemischt ankreuzen."
+msgstr "Please select at least one class or tick the Classes mixed option."
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Club Portal"

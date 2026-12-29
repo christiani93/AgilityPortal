@@ -774,6 +774,9 @@ class EventRun(db.Model):
     category = db.Column(db.String(5), nullable=True)     # S / M / I / L  (NULL = gemischt)
     class_level = db.Column(db.Integer, nullable=True)    # 1 / 2 / 3       (NULL = gemischt)
     is_final = db.Column(db.Boolean, nullable=False, default=False)
+    # Freier Zusatz-Text, v.a. für Open-/Spiel-Läufe (z.B. "Best of Day").
+    # Rein kosmetisch (Label); NICHT Teil des Unique-Keys.
+    label_suffix = db.Column(db.String(80), nullable=True)
     judge_id = db.Column(db.Integer, db.ForeignKey("judges.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
@@ -798,9 +801,18 @@ class EventRun(db.Model):
     def label(self):
         type_label = self.RUN_TYPE_LABELS.get(self.run_type, self.run_type)
         if self.category is None and self.class_level is None:
-            return f"{type_label} – Gemischt"
-        cat_label = self.CATEGORY_LABELS.get(self.category, self.category)
-        return f"{type_label} – {cat_label} – Klasse {self.class_level}"
+            base = f"{type_label} – Gemischt"
+        else:
+            # Kategorie und Klasse sind unabhängig NULL-bar: "Best of Day pro
+            # Kategorie" = Kategorie gesetzt, Klasse NULL; "nur Klasse" umgekehrt.
+            cat_label = (self.CATEGORY_LABELS.get(self.category, self.category)
+                         if self.category else "Alle Kat.")
+            cls_label = (f"Klasse {self.class_level}" if self.class_level
+                         else "alle Klassen")
+            base = f"{type_label} – {cat_label} – {cls_label}"
+        if self.label_suffix:
+            base += f" ({self.label_suffix})"
+        return base
 
 
 # ---------------------------------------------------------------------------

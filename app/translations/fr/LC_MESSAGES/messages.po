@@ -3484,6 +3484,27 @@ msgstr "règlement de compétition (WKO)"
 msgid "Freiwillig. Du erhältst eine Bestätigungsmail; erst nach dem Klick darin bist du angemeldet."
 msgstr "Facultatif. Tu recevras un e-mail de confirmation ; tu ne seras abonné qu’après avoir cliqué sur le lien qu’il contient."
 
+msgid "— Alle Kategorien (gemischt) —"
+msgstr "— Toutes catégories (mixte) —"
+
+msgid "Klassen gemischt (ein Lauf)"
+msgstr "Classes mixtes (une seule manche)"
+
+msgid "Zusatz (optional)"
+msgstr "Complément (optionnel)"
+
+msgid "z.B. Best of Day"
+msgstr "p. ex. Best of Day"
+
+msgid "Open Best of Day pro Kategorie (L/I/M/S, Klassen gemischt)"
+msgstr "Open Best of Day par catégorie (L/I/M/S, classes mixtes)"
+
+msgid "„Open Best of Day pro Kategorie\" legt je einen Open-Lauf pro Grösse an (Klassen gemischt). Den Zusatztext aus dem Feld oben (sonst „Best of Day\") hängt er ans Lauf-Label."
+msgstr "« Open Best of Day par catégorie » crée une manche Open par taille (classes mixtes). Le complément du champ ci-dessus (sinon « Best of Day ») est ajouté au libellé de la manche."
+
+msgid "Bitte mindestens eine Klasse wählen oder die Option Klassen gemischt ankreuzen."
+msgstr "Veuillez choisir au moins une classe ou cocher l'option Classes mixtes."
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Portail du club"

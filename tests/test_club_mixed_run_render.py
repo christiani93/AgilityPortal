@@ -24,10 +24,14 @@ def _seed_event_with_mixed_and_regular_run():
     event = M.Event(name="Mixed-Render-Test", organiser_club_id=club.id, status="open")
     db.session.add(event)
     db.session.flush()
-    # Ein normaler + ein gemischter Lauf, damit die Sortierung beide mischt.
+    # Ein normaler + voll gemischter + "Best of Day pro Kategorie" (Kategorie
+    # gesetzt, Klasse NULL, mit Zusatztext) — alle drei dürfen kein "None"
+    # durchrutschen lassen.
     db.session.add_all([
         M.EventRun(event_id=event.id, run_type="agility", category="L", class_level=3),
         M.EventRun(event_id=event.id, run_type="open", category=None, class_level=None),
+        M.EventRun(event_id=event.id, run_type="open", category="M", class_level=None,
+                   label_suffix="Best of Day"),
     ])
     db.session.commit()
     return event.id, admin.id
@@ -46,3 +50,4 @@ def test_mixed_run_renders_on_all_run_lists(app):
             # "None" darf nicht als Kategorie/Klasse durchrutschen.
             assert b"Kl. None" not in resp.data
             assert b"Klasse None" not in resp.data
+            assert b"None" not in resp.data

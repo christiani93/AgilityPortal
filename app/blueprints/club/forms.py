@@ -113,13 +113,13 @@ class EventRunForm(FlaskForm):
             ("I", _("Intermediate (I)")),
             ("M", _("Medium (M)")),
             ("S", _("Small (S)")),
-            # Gemischter Lauf ohne feste Kategorie/Klasse ("Open Best of Day").
-            # Leerer Wert → EventRun mit category=NULL, class_level=NULL.
-            ("", _("— Gemischt (ohne Kat./Klasse) —")),
+            # Leerer Wert → Kategorie gemischt (category=NULL). Die Klasse wird
+            # unabhängig davon über die Checkboxen / "Klassen gemischt" bestimmt.
+            ("", _("— Alle Kategorien (gemischt) —")),
         ],
     )
-    # class_level ist Optional, weil der Gemischt-Lauf keine Klasse hat. Bei einer
-    # echten Kategorie erzwingt die Route (event_run_add) mindestens eine Klasse.
+    # class_level ist Optional: bei "Klassen gemischt" wird class_level=NULL
+    # gesetzt. Sonst erzwingt die Route (event_run_add) mindestens eine Klasse.
     class_level = SelectMultipleField(
         _("Klasse(n)"),
         choices=[("1", _("Klasse 1")), ("2", _("Klasse 2")), ("3", _("Klasse 3"))],
@@ -129,9 +129,20 @@ class EventRunForm(FlaskForm):
         widget=ListWidget(prefix_label=False),
         option_widget=CheckboxInput(),
     )
+    # Alle Klassen in EINEM Lauf zusammenfassen (class_level=NULL). Zusammen mit
+    # einer echten Kategorie ergibt das den "Open Best of Day pro Kategorie".
+    class_mixed = BooleanField(
+        _("Klassen gemischt (ein Lauf)"),
+        default=False,
+    )
     is_final = BooleanField(
         _("Final-Lauf (Spezialturnier)"),
         default=False,
+    )
+    # Freier Zusatztext fürs Lauf-Label, v.a. für Open-/Spiel-Läufe.
+    label_suffix = StringField(
+        _("Zusatz (optional)"),
+        validators=[Optional(), Length(max=80)],
     )
     submit = SubmitField(_("Lauf hinzufügen"))
 
