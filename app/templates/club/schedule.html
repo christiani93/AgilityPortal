@@ -379,9 +379,10 @@
         <input type="hidden" name="category" value="{{ run.category or '' }}">
         <input type="hidden" name="class_level" value="{{ run.class_level or '' }}">
         {# Gemischte Läufe (Kategorie/Klasse NULL) verknüpfen keinen EventRun →
-           Titel aus dem Lauf-Label mitgeben, damit der Block beschriftet ist. #}
+           Anzeigename im Format "<Zusatz> Open <Kategorie> alle Klassen"
+           mitgeben (zeigt sich in Zeitplan + Ablaufplan). #}
         {% if not run.category or not run.class_level %}
-        <input type="hidden" name="title" value="{{ run.label }}">
+        <input type="hidden" name="title" value="{{ run.schedule_display_name }}">
         {% endif %}
         <input type="hidden" name="ring" value="{{ rings[0] }}">
         {% if run.judge_id %}

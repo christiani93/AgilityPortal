@@ -153,6 +153,43 @@ def test_club_export_mixed_run_emits_empty_strings(app):
         assert mixed[0]["class_level"] == ""
 
 
+def test_club_export_per_category_open_run_carries_name(app):
+    """Open Best of Day pro Kategorie (category gesetzt, Klasse NULL, Zusatztext):
+    runs.json MUSS category_code als Vollname, class_level="" und den fertigen
+    display_name + label_suffix liefern, damit die Software den Lauf anlegen und
+    im Zeitplan/Ablaufplan korrekt benennen kann. Der Zeitplan-Block MUSS seinen
+    Titel mitgeben (sonst generiert die Software ohne Zusatztext)."""
+    with app.app_context():
+        event_id, admin_id = _seed_event()
+        db.session.add(M.EventRun(event_id=event_id, run_type="open",
+                                  category="L", class_level=None,
+                                  label_suffix="Januarloch"))
+        db.session.add(M.ScheduleBlock(
+            event_id=event_id, ring="Ring 1", block_type="run",
+            discipline="open", category_code="Large", class_level=None,
+            title="Januarloch Open Large alle Klassen"))
+        db.session.commit()
+
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.get(f"/club/events/{event_id}/export.zip?force=1")
+        assert resp.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(resp.data)) as zf:
+            runs = json.loads(zf.read("runs.json"))["runs"]
+            schedule = json.loads(zf.read("schedule.json"))
+
+        run = next(r for r in runs if r["discipline"] == "Open")
+        assert run["category_code"] == "Large"
+        assert run["class_level"] == ""
+        assert run["label_suffix"] == "Januarloch"
+        assert run["display_name"] == "Januarloch Open Large alle Klassen"
+
+        run_blocks = [b for b in schedule["blocks"] if b.get("block_type") == "run"]
+        assert any(b.get("title") == "Januarloch Open Large alle Klassen"
+                   for b in run_blocks)
+
+
 def test_club_export_includes_grossring_rings(app):
     """Grossring-Markierung (2026-10-29) MUSS im schedule.json landen, normiert
     auf Ring-Nummern wie ring_start_times — sonst zeigt die Software die

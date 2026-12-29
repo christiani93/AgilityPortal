@@ -3509,6 +3509,10 @@ def event_export_zip(event_id):
                 "discipline":    _export_discipline_label(b.discipline),
                 "category_code": b.category_code or "",
                 "class_level":   str(b.class_level) if b.class_level else "",
+                # Titel mitgeben (z.B. "Januarloch Open Large alle Klassen"), damit
+                # die Software den Zusatztext im Zeitplan zeigt statt neu zu
+                # generieren. Leer bei Standard-Läufen → Software generiert selbst.
+                "title":         b.title or "",
                 "judge_ais_id":  effective_judge.ais_judge_id if effective_judge else None,
                 "judge_name":    effective_judge.full_name if effective_judge else None,
             })
@@ -3590,6 +3594,11 @@ def event_export_zip(event_id):
             "category_code": EventRun.CATEGORY_LABELS.get(r.category, "") if r.category else "",
             "class_level":   str(r.class_level) if r.class_level else "",
             "is_final":      bool(r.is_final),
+            # Zusatztext + fertiger Anzeigename (Open Best of Day / Januarloch):
+            # die Software legt nicht-finale Open-Läufe daraus an und nutzt den
+            # Namen im Zeitplan/Ablaufplan.
+            "label_suffix":  r.label_suffix or "",
+            "display_name":  r.schedule_display_name,
         })
 
     # ── title_defenders.json ─────────────────────────────────────────────────

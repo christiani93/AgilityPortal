@@ -814,6 +814,25 @@ class EventRun(db.Model):
             base += f" ({self.label_suffix})"
         return base
 
+    @property
+    def schedule_display_name(self):
+        """Anzeigename im Zeitplan + Ablaufplan (und als Lauf-Name in der
+        AgilitySoftware). Format laut Vorgabe: '<Zusatz> Open <Kategorie> alle
+        Klassen' — Zusatz OHNE Klammern, vorangestellt; bei gemischten Läufen
+        ohne Klasse steht 'alle Klassen'."""
+        type_label = self.RUN_TYPE_LABELS.get(self.run_type, self.run_type)
+        parts = []
+        if self.label_suffix:
+            parts.append(self.label_suffix)
+        parts.append(type_label)
+        if self.category:
+            parts.append(self.CATEGORY_LABELS.get(self.category, self.category))
+        if self.class_level:
+            parts.append(f"Klasse {self.class_level}")
+        else:
+            parts.append("alle Klassen")
+        return " ".join(parts)
+
 
 # ---------------------------------------------------------------------------
 # Turnier-Vorlagen (jährlich wiederkehrende Veranstaltungen)
