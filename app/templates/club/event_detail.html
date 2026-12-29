@@ -940,7 +940,7 @@
         <div class="col-auto">
           {{ run_form.label_suffix.label(class="form-label mb-1 small d-block") }}
           {{ run_form.label_suffix(class="form-control form-control-sm",
-             placeholder=_('z.B. Best of Day'), style="width:12rem;") }}
+             placeholder=_('z.B. Best of Day / Januarloch'), style="width:12rem;") }}
         </div>
         <div class="col-auto">
           <div class="form-check">
@@ -960,10 +960,10 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-jumping">{{ _('Alle Jumping') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-standard">{{ _('Standard (Agi+Jump S/M/I/L × 1/2/3)') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-add-all-selected">{{ _('Alle Kategorien/Klassen (oben gewählter Typ)') }}</button>
-        <button type="button" class="btn btn-outline-warning btn-sm" id="btn-add-open-per-cat">{{ _('Open Best of Day pro Kategorie (L/I/M/S, Klassen gemischt)') }}</button>
+        <button type="button" class="btn btn-outline-warning btn-sm" id="btn-add-open-per-cat">{{ _('Open pro Kategorie (alle Klassen) + Zusatz') }}</button>
       </div>
       <div class="form-text text-muted mt-1">
-        {{ _('„Open Best of Day pro Kategorie" legt je einen Open-Lauf pro Grösse an (Klassen gemischt). Den Zusatztext aus dem Feld oben (sonst „Best of Day") hängt er ans Lauf-Label.') }}
+        {{ _('Legt je einen Open-Lauf pro Kategorie (L/I/M/S) an, alle Klassen gemischt. Den Text aus dem Zusatz-Feld hängt er ans Lauf-Label (z.B. „Best of Day" oder „Januarloch"). Ohne Zusatz heisst der Lauf einfach „Open".') }}
       </div>
     </div>
   </div>
@@ -1430,10 +1430,10 @@ document.getElementById('btn-add-all-selected').addEventListener('click', () => 
   const type = document.querySelector('#add-run-panel [name=run_type]').value;
   submitSequential(CATS.flatMap(c => CLS.map(k => [type,c,k])));
 });
-// Open Best of Day pro Kategorie: je 1 Open-Lauf pro Grösse, Klassen gemischt.
-// Zusatztext aus dem Feld (sonst "Best of Day").
+// Open pro Kategorie: je 1 Open-Lauf pro Grösse, alle Klassen gemischt.
+// Zusatztext frei aus dem Feld (leer = kein Zusatz, Lauf heisst nur "Open").
 document.getElementById('btn-add-open-per-cat').addEventListener('click', () => {
-  const sfx = (document.querySelector('#add-run-panel [name=label_suffix]')?.value || '').trim() || 'Best of Day';
+  const sfx = (document.querySelector('#add-run-panel [name=label_suffix]')?.value || '').trim();
   submitSequential(CATS.map(c => ({type:'open', cat:c, mixed:true, suffix:sfx})));
 });
 </script>

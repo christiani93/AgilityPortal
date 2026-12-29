@@ -3506,6 +3506,15 @@ msgstr "“Open Best of Day per category” creates one Open run per size (class
 msgid "Bitte mindestens eine Klasse wählen oder die Option Klassen gemischt ankreuzen."
 msgstr "Please select at least one class or tick the Classes mixed option."
 
+msgid "Open pro Kategorie (alle Klassen) + Zusatz"
+msgstr "Open per category (all classes) + suffix"
+
+msgid "Legt je einen Open-Lauf pro Kategorie (L/I/M/S) an, alle Klassen gemischt. Den Text aus dem Zusatz-Feld hängt er ans Lauf-Label (z.B. „Best of Day\" oder „Januarloch\"). Ohne Zusatz heisst der Lauf einfach „Open\"."
+msgstr "Creates one Open run per category (L/I/M/S), all classes mixed. The text from the suffix field is appended to the run label (e.g. “Best of Day” or “Januarloch”). Without a suffix the run is simply called “Open”."
+
+msgid "z.B. Best of Day / Januarloch"
+msgstr "e.g. Best of Day / Januarloch"
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Club Portal"

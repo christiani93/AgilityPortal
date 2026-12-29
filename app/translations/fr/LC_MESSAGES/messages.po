@@ -3505,6 +3505,15 @@ msgstr "« Open Best of Day par catégorie » crée une manche Open par taille (
 msgid "Bitte mindestens eine Klasse wählen oder die Option Klassen gemischt ankreuzen."
 msgstr "Veuillez choisir au moins une classe ou cocher l'option Classes mixtes."
 
+msgid "Open pro Kategorie (alle Klassen) + Zusatz"
+msgstr "Open par catégorie (toutes classes) + complément"
+
+msgid "Legt je einen Open-Lauf pro Kategorie (L/I/M/S) an, alle Klassen gemischt. Den Text aus dem Zusatz-Feld hängt er ans Lauf-Label (z.B. „Best of Day\" oder „Januarloch\"). Ohne Zusatz heisst der Lauf einfach „Open\"."
+msgstr "Crée une manche Open par catégorie (L/I/M/S), toutes classes mixtes. Le texte du champ complément est ajouté au libellé de la manche (p. ex. « Best of Day » ou « Januarloch »). Sans complément, la manche s'appelle simplement « Open »."
+
+msgid "z.B. Best of Day / Januarloch"
+msgstr "p. ex. Best of Day / Januarloch"
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Portail du club"
