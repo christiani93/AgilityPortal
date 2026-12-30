@@ -11,9 +11,16 @@ from app.models import Event
 public_seo_bp = Blueprint("public_seo", __name__)
 
 
+def _ext(endpoint, **values):
+    """Externe URL mit erzwungenem https-Schema. Hinter dem Reverse-Proxy leitet
+    Flask sonst http ab (kein X-Forwarded-Proto ausgewertet) — für kanonische
+    SEO-URLs/Sitemap unerwünscht."""
+    return url_for(endpoint, _external=True, _scheme="https", **values)
+
+
 @public_seo_bp.get("/robots.txt")
 def robots_txt():
-    sitemap_url = url_for("public_seo.sitemap_xml", _external=True)
+    sitemap_url = _ext("public_seo.sitemap_xml")
     body = (
         "User-agent: *\n"
         "Allow: /\n"
@@ -34,7 +41,7 @@ def sitemap_xml():
     from datetime import datetime
 
     urls = [{
-        "loc": url_for("public_events.public_events_index", _external=True),
+        "loc": _ext("public_events.public_events_index"),
         "changefreq": "daily",
         "priority": "1.0",
     }]
@@ -48,7 +55,7 @@ def sitemap_xml():
     for ev in events:
         is_upcoming = bool(ev.starts_at and ev.starts_at.date() >= today)
         urls.append({
-            "loc": url_for("public_events.public_overview", event_id=ev.id, _external=True),
+            "loc": _ext("public_events.public_overview", event_id=ev.id),
             "changefreq": "weekly" if is_upcoming else "monthly",
             "priority": "0.9" if is_upcoming else "0.5",
         })

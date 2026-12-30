@@ -330,7 +330,8 @@ def send_capacity_warning(event, count: int, max_participants: int) -> None:
 
         from flask import url_for
         try:
-            waitlist_url = url_for("club.event_waitlist", event_id=event.id, _external=True)
+            waitlist_url = url_for("club.event_waitlist", event_id=event.id,
+                                   _external=True, _scheme="https")
         except Exception:
             waitlist_url = None
 

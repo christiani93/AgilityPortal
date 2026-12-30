@@ -6,7 +6,9 @@
 {% block og_title %}{{ event.name }}{% endblock %}
 {% block og_description %}{{ _meta_desc }}{% endblock %}
 {% block og_type %}event{% endblock %}
-{% block canonical %}{{ url_for('public_events.public_overview', event_id=event.id, _external=True) }}{% endblock %}
+{% set _canon = url_for('public_events.public_overview', event_id=event.id, _external=True, _scheme='https') %}
+{% block og_url %}{{ _canon }}{% endblock %}
+{% block canonical %}{{ _canon }}{% endblock %}
 {% block structured_data %}
 <script type="application/ld+json">
 {
@@ -17,7 +19,7 @@
   {% if event.ends_at %}"endDate": {{ event.ends_at.strftime('%Y-%m-%d')|tojson }},{% endif %}
   "eventStatus": "https://schema.org/EventScheduled",
   "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-  "url": {{ url_for('public_events.public_overview', event_id=event.id, _external=True)|tojson }},
+  "url": {{ _canon|tojson }},
   "location": {
     "@type": "Place",
     "name": {{ (event.location or 'Schweiz')|tojson }},

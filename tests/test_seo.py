@@ -43,6 +43,9 @@ def test_sitemap_lists_published_events(app):
         assert "/events" in body
         assert f"/events/{ev_id}" in body
         assert "<priority>0.9</priority>" in body   # zukünftig → hohe Priorität
+        # Kanonische URLs müssen https sein (Reverse-Proxy-Schema erzwungen).
+        assert "<loc>https://" in body
+        assert "<loc>http://" not in body
 
 
 def test_sitemap_excludes_test_events(app):

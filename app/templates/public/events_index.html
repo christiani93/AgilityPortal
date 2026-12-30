@@ -2,7 +2,9 @@
 {% block title %}{{ _('Veranstaltungen') }}{% endblock %}
 {% block meta_description %}Agility-Turniere in der Schweiz: kommende Veranstaltungen, Online-Anmeldung, Startlisten und Ergebnisse im AgilityPortal.{% endblock %}
 {% block og_title %}Agility-Turniere Schweiz – AgilityPortal{% endblock %}
-{% block canonical %}{{ url_for('public_events.public_events_index', _external=True) }}{% endblock %}
+{% set _canon = url_for('public_events.public_events_index', _external=True, _scheme='https') %}
+{% block og_url %}{{ _canon }}{% endblock %}
+{% block canonical %}{{ _canon }}{% endblock %}
 
 {% macro event_row(ev) %}
 <a href="{{ url_for('public_events.public_overview', event_id=ev.id) }}"
