@@ -84,6 +84,12 @@ class EventForm(FlaskForm):
         ],
         validators=[Optional()],
     )
+    # Nur bei AFTER_DEADLINE relevant: Frist (Tage) ab Zuteilung zum Zahlen.
+    payment_deadline_days = IntegerField(
+        _("Zahlungsfrist nach Zuteilung (Tage)"),
+        validators=[Optional(), NumberRange(min=1, max=90)],
+        default=7,
+    )
 
     # Nur für Superadmin befüllt — choices werden in der Route gesetzt
     club_id = SelectField(_("Verein"), coerce=int, validators=[Optional()])

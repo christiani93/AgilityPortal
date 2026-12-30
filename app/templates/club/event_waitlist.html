@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Warteliste') }} – {{ event.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">{{ _('Wartelisten-Verwaltung') }} – {{ event.name }}</h2>
+  <a href="{{ url_for('club.event_detail', event_id=event.id) }}" class="btn btn-outline-secondary btn-sm">{{ _('Zurück zum Turnier') }}</a>
+</div>
+
+{# ── Statistik ─────────────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="card text-center"><div class="card-body py-3">
+      <div class="h4 mb-0 text-success">{{ confirmed|length }}</div>
+      <div class="small text-muted">{{ _('Bestätigt') }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center"><div class="card-body py-3">
+      <div class="h4 mb-0 text-warning">{{ pending|length }}</div>
+      <div class="small text-muted">{{ _('Ausstehend') }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center"><div class="card-body py-3">
+      <div class="h4 mb-0 text-info">{{ waitlist|length }}</div>
+      <div class="small text-muted">{{ _('Warteliste') }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center"><div class="card-body py-3">
+      <div class="h4 mb-0">{{ occupied }}{% if max_participants %} / {{ max_participants }}{% endif %}</div>
+      <div class="small text-muted">{{ _('Belegt') }}{% if percent is not none %} ({{ percent }}%){% endif %}</div>
+    </div></div>
+  </div>
+</div>
+
+{% if max_participants %}
+<div class="alert {% if is_full %}alert-danger{% elif percent and percent >= 85 %}alert-warning{% else %}alert-success{% endif %} py-2">
+  {{ _('Kapazität') }}: <strong>{{ occupied }} / {{ max_participants }}</strong>{% if percent is not none %} ({{ percent }}%){% endif %}
+  {% if event.capacity_warning_sent_at %}<br><small>{{ _('85%-Warnung gesendet am') }} {{ event.capacity_warning_sent_at.strftime('%d.%m.%Y %H:%M') }}</small>{% endif %}
+</div>
+{% else %}
+<div class="alert alert-secondary py-2">{{ _('Keine Teilnehmer-Obergrenze gesetzt — die Warteliste füllt sich nicht automatisch.') }}</div>
+{% endif %}
+
+{# ── Automatik-Buttons ────────────────────────────────────────────────────── #}
+{% if waitlist %}
+<div class="mb-3 d-flex gap-2 flex-wrap">
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#firstComeModal">{{ _('First-come zuteilen') }}</button>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#lotteryModal">{{ _('Los-Verfahren') }}</button>
+  <form method="post" action="{{ url_for('club.event_waitlist_promote_next', event_id=event.id) }}">
+    <button type="submit" class="btn btn-outline-primary btn-sm">{{ _('Nächsten nachrücken') }}</button>
+  </form>
+</div>
+{% endif %}
+
+{# ── Makro: Anmeldungs-Zeile mit Aktionen ─────────────────────────────────── #}
+{% macro reg_row(reg, idx, show_actions=True) %}
+<tr>
+  {% if idx is not none %}<td>{{ idx }}</td>{% endif %}
+  <td>{{ reg.dog.name if reg.dog else '—' }}</td>
+  <td>{% if reg.handler %}{{ reg.handler.first_name }} {{ reg.handler.last_name }}{% else %}—{% endif %}</td>
+  <td>{{ reg.category_code }} {{ _('Kl.') }} {{ reg.class_level }}</td>
+  <td class="small text-muted">{{ reg.created_at.strftime('%d.%m.%Y %H:%M') if reg.created_at }}</td>
+  {% if show_actions %}
+  <td class="text-end">
+    <form method="post" action="{{ url_for('club.event_waitlist_confirm', event_id=event.id) }}" class="d-inline">
+      <input type="hidden" name="reg_id" value="{{ reg.id }}">
+      <button type="submit" class="btn btn-success btn-sm" title="{{ _('Startplatz zuteilen') }}">✓</button>
+    </form>
+    <form method="post" action="{{ url_for('club.event_waitlist_reject', event_id=event.id) }}" class="d-inline">
+      <input type="hidden" name="reg_id" value="{{ reg.id }}">
+      <button type="submit" class="btn btn-outline-danger btn-sm" title="{{ _('Ablehnen') }}">✗</button>
+    </form>
+  </td>
+  {% endif %}
+</tr>
+{% endmacro %}
+
+{# ── Warteliste ───────────────────────────────────────────────────────────── #}
+<h4 class="mt-4">{{ _('Warteliste') }} ({{ waitlist|length }})</h4>
+{% if waitlist %}
+<table class="table table-sm table-hover align-middle">
+  <thead><tr><th>#</th><th>{{ _('Hund') }}</th><th>{{ _('Läufer') }}</th><th>{{ _('Kategorie/Klasse') }}</th><th>{{ _('Angemeldet') }}</th><th></th></tr></thead>
+  <tbody>{% for reg in waitlist %}{{ reg_row(reg, loop.index) }}{% endfor %}</tbody>
+</table>
+{% else %}<p class="text-muted">{{ _('Keine Anmeldungen auf der Warteliste.') }}</p>{% endif %}
+
+{# ── Ausstehend ───────────────────────────────────────────────────────────── #}
+<h4 class="mt-4">{{ _('Ausstehend') }} ({{ pending|length }})</h4>
+{% if pending %}
+<table class="table table-sm table-hover align-middle">
+  <thead><tr><th></th><th>{{ _('Hund') }}</th><th>{{ _('Läufer') }}</th><th>{{ _('Kategorie/Klasse') }}</th><th>{{ _('Angemeldet') }}</th><th></th></tr></thead>
+  <tbody>{% for reg in pending %}{{ reg_row(reg, none) }}{% endfor %}</tbody>
+</table>
+{% else %}<p class="text-muted">{{ _('Keine ausstehenden Anmeldungen.') }}</p>{% endif %}
+
+{# ── Bestätigt (kompakt) ──────────────────────────────────────────────────── #}
+<h4 class="mt-4">{{ _('Bestätigt') }} ({{ confirmed|length }})</h4>
+{% if confirmed %}
+<table class="table table-sm align-middle">
+  <thead><tr><th></th><th>{{ _('Hund') }}</th><th>{{ _('Läufer') }}</th><th>{{ _('Kategorie/Klasse') }}</th><th>{{ _('Angemeldet') }}</th></tr></thead>
+  <tbody>{% for reg in confirmed %}{{ reg_row(reg, none, show_actions=False) }}{% endfor %}</tbody>
+</table>
+{% else %}<p class="text-muted">{{ _('Noch keine bestätigten Startplätze.') }}</p>{% endif %}
+
+{# ── Modals ───────────────────────────────────────────────────────────────── #}
+<div class="modal fade" id="firstComeModal" tabindex="-1">
+  <div class="modal-dialog"><form method="post" action="{{ url_for('club.event_waitlist_first_come', event_id=event.id) }}">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">{{ _('First-come zuteilen') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <label class="form-label">{{ _('Wie viele Plätze (älteste zuerst)?') }}</label>
+        <input type="number" name="count" class="form-control" value="{{ waitlist|length }}" min="1" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('Abbrechen') }}</button>
+        <button type="submit" class="btn btn-primary">{{ _('Zuteilen') }}</button>
+      </div>
+    </div>
+  </form></div>
+</div>
+
+<div class="modal fade" id="lotteryModal" tabindex="-1">
+  <div class="modal-dialog"><form method="post" action="{{ url_for('club.event_waitlist_lottery', event_id=event.id) }}">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">{{ _('Los-Verfahren') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <label class="form-label">{{ _('Wie viele Plätze auslosen?') }}</label>
+        <input type="number" name="count" class="form-control" value="1" min="1" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('Abbrechen') }}</button>
+        <button type="submit" class="btn btn-primary">{{ _('Auslosen') }}</button>
+      </div>
+    </div>
+  </form></div>
+</div>
+{% endblock %}

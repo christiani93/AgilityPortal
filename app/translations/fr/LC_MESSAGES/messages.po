@@ -3523,6 +3523,90 @@ msgstr "toutes cl."
 msgid "Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)"
 msgstr "Attribution et paiement après la clôture des inscriptions (liste d'attente)"
 
+msgid "%(n)d Startplätze nach First-come zugeteilt."
+msgstr "%(n)d places attribuées selon l'ordre d'inscription."
+
+msgid "%(n)d Startplätze per Los zugeteilt."
+msgstr "%(n)d places attribuées par tirage au sort."
+
+msgid "85%-Warnung gesendet am"
+msgstr "Alerte 85% envoyée le"
+
+msgid "Angemeldet"
+msgstr "Inscrit le"
+
+msgid "Anmeldung abgelehnt: %(dog)s"
+msgstr "Inscription refusée : %(dog)s"
+
+msgid "Auslosen"
+msgstr "Tirer au sort"
+
+msgid "Belegt"
+msgstr "Occupé"
+
+msgid "Bitte eine Anzahl ≥ 1 angeben."
+msgstr "Veuillez indiquer un nombre ≥ 1."
+
+msgid "First-come zuteilen"
+msgstr "Attribuer selon l'ordre"
+
+msgid "Kapazität"
+msgstr "Capacité"
+
+msgid "Kategorie/Klasse"
+msgstr "Catégorie/Classe"
+
+msgid "Keine Anmeldung auf der Warteliste."
+msgstr "Aucune inscription sur la liste d'attente."
+
+msgid "Keine Anmeldungen auf der Warteliste."
+msgstr "Aucune inscription sur la liste d'attente."
+
+msgid "Keine Teilnehmer-Obergrenze gesetzt — die Warteliste füllt sich nicht automatisch."
+msgstr "Aucune limite de participants définie — la liste d'attente ne se remplit pas automatiquement."
+
+msgid "Keine ausstehenden Anmeldungen."
+msgstr "Aucune inscription en attente."
+
+msgid "Los-Verfahren"
+msgstr "Tirage au sort"
+
+msgid "Nachgerückt: %(dog)s"
+msgstr "Promu : %(dog)s"
+
+msgid "Noch keine bestätigten Startplätze."
+msgstr "Aucune place confirmée pour l'instant."
+
+msgid "Nächsten nachrücken"
+msgstr "Promouvoir le suivant"
+
+msgid "Startplatz zugeteilt: %(dog)s"
+msgstr "Place attribuée : %(dog)s"
+
+msgid "Startplatz zuteilen"
+msgstr "Attribuer la place"
+
+msgid "Warteliste"
+msgstr "Liste d'attente"
+
+msgid "Wartelisten-Verwaltung"
+msgstr "Gestion de la liste d'attente"
+
+msgid "Wie viele Plätze (älteste zuerst)?"
+msgstr "Combien de places (les plus anciennes d'abord) ?"
+
+msgid "Wie viele Plätze auslosen?"
+msgstr "Combien de places à tirer au sort ?"
+
+msgid "Zahlungsfrist nach Zuteilung (Tage)"
+msgstr "Délai de paiement après attribution (jours)"
+
+msgid "Zurück zum Turnier"
+msgstr "Retour au concours"
+
+msgid "Zuteilen"
+msgstr "Attribuer"
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Portail du club"

@@ -565,6 +565,14 @@ class Event(db.Model):
         nullable=True,
     )
 
+    # Warteliste/Überbuchung (ConfirmationPolicy.AFTER_DEADLINE):
+    # payment_deadline_days = Frist in Tagen, die ein zugeteilter Starter ab der
+    # Zuteilung zum Zahlen hat (Anzeige in der Zuteilungsmail); vom Veranstalter
+    # wählbar. capacity_warning_sent_at = Zeitpunkt der einmaligen 85%-Warnung an
+    # den Veranstalter (Idempotenz — pro Event nur einmal).
+    payment_deadline_days = db.Column(db.Integer, default=7, nullable=False)
+    capacity_warning_sent_at = db.Column(db.DateTime, nullable=True)
+
     # Test-Flag: Testevent wird auf Teilnehmerseite nicht angezeigt
     is_test = db.Column(db.Boolean, default=False, nullable=False)
 

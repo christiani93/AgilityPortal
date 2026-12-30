@@ -133,6 +133,10 @@
       <div class="val">{% if entry_fee %}CHF {{ "%.2f"|format(entry_fee|float) }}{% else %}— ({{ 'offen / ouvert / open' }}){% endif %}</div>
       <div class="lbl">Zweck / Motif / Reference</div>
       <div class="val">{{ qr_purpose }}</div>
+      {% if payment_deadline %}
+      <div class="lbl">Zahlbar bis / Payable jusqu'au / Pay by</div>
+      <div class="val">{{ payment_deadline.strftime('%d.%m.%Y') }}</div>
+      {% endif %}
     </div>
   </div>
   {% endif %}

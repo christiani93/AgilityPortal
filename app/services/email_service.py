@@ -14,6 +14,7 @@ Funktionen:
 import threading
 import time
 import logging
+from datetime import timedelta
 
 from flask import render_template, current_app
 from flask_mail import Message
@@ -25,7 +26,7 @@ log = logging.getLogger(__name__)
 
 # ── Bestätigungsmail ─────────────────────────────────────────────────────────
 
-def send_registration_confirmation(registration) -> None:
+def send_registration_confirmation(registration, force_payment: bool = False) -> None:
     """
     Sendet die Anmelde-/Bestätigungsmail an den Hundeführer.
 
@@ -34,6 +35,11 @@ def send_registration_confirmation(registration) -> None:
         erfasstem Zahlungseingang bestätigt)
       - sonst (PENDING/SUBMITTED) → „Anmeldung eingegangen – Startplatz bestätigt nach
         Zahlungseingang"; Zahlungsinfos (entry_fee/payment_info) werden mitgeschickt.
+
+    ``force_payment=True`` wird bei der Zuteilung aus der Warteliste
+    (ConfirmationPolicy.AFTER_DEADLINE) gesetzt: dann wird der QR-/Zahlteil auch dann
+    mitgeschickt, wenn die Eingangsbestätigung ihn sonst unterdrückt, und die
+    Zahlungsfrist (confirmed_at + Event.payment_deadline_days) wird angezeigt.
 
     Versand über den providerneutralen ``mailer`` (SMTP heute, Brevo später). Fehler
     werden geloggt, aber nie an den Aufrufer weitergereicht.
@@ -65,8 +71,9 @@ def send_registration_confirmation(registration) -> None:
         qr_url = None
         qr_purpose = None
         # Bei AFTER_DEADLINE (Zuteilung nach Anmeldeschluss) enthält die Eingangs-
-        # bestätigung KEINEN Zahlteil — QR/Bank gehen erst bei der Zuteilung raus.
-        if organiser and organiser.has_payment_qr and not event.defers_payment_until_deadline:
+        # bestätigung KEINEN Zahlteil — QR/Bank gehen erst bei der Zuteilung raus
+        # (force_payment=True).
+        if organiser and organiser.has_payment_qr and (force_payment or not event.defers_payment_until_deadline):
             from app.services import payment_qr
             bank = {
                 "name":   organiser.payment_creditor_name,
@@ -77,6 +84,11 @@ def send_registration_confirmation(registration) -> None:
             }
             qr_url = payment_qr.payment_qr_url(registration)
             qr_purpose = payment_qr.qr_message(event, dog)
+
+        # Zahlungsfrist nur bei der Zuteilung aus der Warteliste anzeigen.
+        payment_deadline = None
+        if force_payment and registration.confirmed_at and event.payment_deadline_days:
+            payment_deadline = registration.confirmed_at + timedelta(days=event.payment_deadline_days)
 
         html_body = render_template(
             "email/registration_confirmation.html",
@@ -92,6 +104,8 @@ def send_registration_confirmation(registration) -> None:
             bank=bank,
             qr_url=qr_url,
             qr_purpose=qr_purpose,
+            payment_deadline=payment_deadline,
+            is_allocation=force_payment,
         )
 
         # Reply-To = Klub des Veranstalters (falls vorhanden)
@@ -99,7 +113,9 @@ def send_registration_confirmation(registration) -> None:
         if event.organiser_club and event.organiser_club.email:
             reply_to = event.organiser_club.email
 
-        if is_confirmed:
+        if force_payment:
+            subject = f"Startplatz zugeteilt / Place attribuée – {event.name}"
+        elif is_confirmed:
             subject = f"Startplatz bestätigt / Place confirmée – {event.name}"
         else:
             subject = f"Anmeldung eingegangen / Inscription reçue – {event.name}"
@@ -109,8 +125,8 @@ def send_registration_confirmation(registration) -> None:
             reply_to=reply_to, to_name=handler_name,
         )
         if ok:
-            log.info("Anmeldemail (confirmed=%s) gesendet an %s (Reg %s)",
-                     is_confirmed, handler.email, registration.id)
+            log.info("Anmeldemail (confirmed=%s, allocation=%s) gesendet an %s (Reg %s)",
+                     is_confirmed, force_payment, handler.email, registration.id)
 
     except Exception as exc:
         log.warning("send_registration_confirmation fehlgeschlagen: %s", exc)
@@ -201,6 +217,139 @@ def send_batch_registration_confirmation(registrations) -> None:
 
     except Exception as exc:
         log.warning("send_batch_registration_confirmation fehlgeschlagen: %s", exc)
+
+
+# ── Warteliste / Zuteilung ───────────────────────────────────────────────────
+
+def waitlist_position(registration) -> int:
+    """1-basierte Position einer Anmeldung in der Warteliste (nach Anmeldezeit).
+
+    Zählt die WAITLIST-Anmeldungen desselben Events, die gleich alt oder älter
+    sind (inkl. dieser). Liefert mindestens 1."""
+    from app.extensions import db
+    from app.models import Registration, RegistrationStatus
+    n = (
+        db.session.query(db.func.count(Registration.id))
+        .filter(
+            Registration.event_id == registration.event_id,
+            Registration.status == RegistrationStatus.WAITLIST,
+            Registration.created_at <= registration.created_at,
+        )
+        .scalar()
+    )
+    return int(n or 1)
+
+
+def send_waitlist_notification(registration) -> None:
+    """Benachrichtigung an den Hundeführer, dass seine Anmeldung auf der Warteliste
+    steht (Überbuchung bei AFTER_DEADLINE). Kein Zahlteil — die Zuteilung + QR folgen
+    erst, wenn der Veranstalter nach Anmeldeschluss einen Platz zuteilt."""
+    try:
+        from app.services import mailer
+
+        event   = registration.event
+        handler = registration.handler
+        dog     = registration.dog
+        if not handler or not handler.email:
+            log.info("send_waitlist_notification: Kein Empfänger für Registrierung %s", registration.id)
+            return
+
+        handler_name = f"{handler.first_name} {handler.last_name}".strip() or handler.email
+        position = waitlist_position(registration)
+
+        html_body = render_template(
+            "email/registration_waitlist.html",
+            event=event,
+            handler_name=handler_name,
+            dog_name=dog.name if dog else "—",
+            category=registration.category_code or "—",
+            class_level=registration.class_level or "—",
+            position=position,
+        )
+        reply_to = event.organiser_club.email if (event.organiser_club and event.organiser_club.email) else None
+        subject = f"Warteliste / Liste d'attente / Waiting list – {event.name}"
+        ok = mailer.send_email(
+            to=handler.email, subject=subject, html=html_body,
+            reply_to=reply_to, to_name=handler_name,
+        )
+        if ok:
+            log.info("Wartelisten-Mail (Pos %s) gesendet an %s (Reg %s)",
+                     position, handler.email, registration.id)
+    except Exception as exc:
+        log.warning("send_waitlist_notification fehlgeschlagen: %s", exc)
+
+
+def send_rejection_email(registration) -> None:
+    """Absagemail an einen nicht berücksichtigten Hundeführer (Warteliste, kein
+    Platz zugeteilt)."""
+    try:
+        from app.services import mailer
+
+        event   = registration.event
+        handler = registration.handler
+        dog     = registration.dog
+        if not handler or not handler.email:
+            log.info("send_rejection_email: Kein Empfänger für Registrierung %s", registration.id)
+            return
+
+        handler_name = f"{handler.first_name} {handler.last_name}".strip() or handler.email
+        html_body = render_template(
+            "email/registration_rejected.html",
+            event=event,
+            handler_name=handler_name,
+            dog_name=dog.name if dog else "—",
+            category=registration.category_code or "—",
+            class_level=registration.class_level or "—",
+        )
+        reply_to = event.organiser_club.email if (event.organiser_club and event.organiser_club.email) else None
+        subject = f"Anmeldung nicht berücksichtigt / Non retenue / Not selected – {event.name}"
+        ok = mailer.send_email(
+            to=handler.email, subject=subject, html=html_body,
+            reply_to=reply_to, to_name=handler_name,
+        )
+        if ok:
+            log.info("Absagemail gesendet an %s (Reg %s)", handler.email, registration.id)
+    except Exception as exc:
+        log.warning("send_rejection_email fehlgeschlagen: %s", exc)
+
+
+def send_capacity_warning(event, count: int, max_participants: int) -> None:
+    """85%-Kapazitätswarnung an den Veranstalter. Empfänger: Klub-E-Mail des
+    Veranstalters (Reply-To-Adresse), sonst TKAMO-Kontaktadresse des Events."""
+    try:
+        from app.services import mailer
+
+        recipient = None
+        if event.organiser_club and event.organiser_club.email:
+            recipient = event.organiser_club.email
+        elif event.tkamo_contact_email:
+            recipient = event.tkamo_contact_email
+        if not recipient:
+            log.info("send_capacity_warning: Keine Veranstalter-Adresse für Event %s", event.id)
+            return
+
+        from flask import url_for
+        try:
+            waitlist_url = url_for("club.event_waitlist", event_id=event.id, _external=True)
+        except Exception:
+            waitlist_url = None
+
+        html_body = render_template(
+            "email/event_capacity_warning.html",
+            event=event,
+            count=count,
+            max_participants=max_participants,
+            remaining=max(0, max_participants - count),
+            percent=round(count / max_participants * 100) if max_participants else 0,
+            waitlist_url=waitlist_url,
+        )
+        subject = f"Kapazität {round(count / max_participants * 100)}% / Capacité / Capacity – {event.name}"
+        ok = mailer.send_email(to=recipient, subject=subject, html=html_body)
+        if ok:
+            log.info("Kapazitäts-Warnmail (%d/%d) gesendet an %s (Event %s)",
+                     count, max_participants, recipient, event.id)
+    except Exception as exc:
+        log.warning("send_capacity_warning fehlgeschlagen: %s", exc)
 
 
 # ── Newsletter Double-Opt-in ─────────────────────────────────────────────────

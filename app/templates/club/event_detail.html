@@ -214,6 +214,13 @@
       </dd>
       {% endif %}
 
+      {% if event.defers_payment_until_deadline %}
+      <dt class="col-sm-4 text-muted fw-normal">{{ _('Warteliste') }}</dt>
+      <dd class="col-sm-8 mb-0">
+        <a href="{{ url_for('club.event_waitlist', event_id=event.id) }}" class="btn btn-sm btn-outline-primary">{{ _('Wartelisten-Verwaltung') }}</a>
+      </dd>
+      {% endif %}
+
       {% if event.entry_fee %}
       <dt class="col-sm-4 text-muted fw-normal">{{ _('Startgeld') }}</dt>
       <dd class="col-sm-8 mb-0">CHF {{ "%.2f"|format(event.entry_fee|float) }}</dd>

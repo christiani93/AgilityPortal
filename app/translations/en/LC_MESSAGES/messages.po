@@ -3524,6 +3524,90 @@ msgstr "all cl."
 msgid "Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)"
 msgstr "Allocation & payment after the registration deadline (waitlist)"
 
+msgid "%(n)d Startplätze nach First-come zugeteilt."
+msgstr "%(n)d start places allocated first-come."
+
+msgid "%(n)d Startplätze per Los zugeteilt."
+msgstr "%(n)d start places allocated by lottery."
+
+msgid "85%-Warnung gesendet am"
+msgstr "85% warning sent on"
+
+msgid "Angemeldet"
+msgstr "Registered"
+
+msgid "Anmeldung abgelehnt: %(dog)s"
+msgstr "Registration rejected: %(dog)s"
+
+msgid "Auslosen"
+msgstr "Draw"
+
+msgid "Belegt"
+msgstr "Occupied"
+
+msgid "Bitte eine Anzahl ≥ 1 angeben."
+msgstr "Please enter a number ≥ 1."
+
+msgid "First-come zuteilen"
+msgstr "Allocate first-come"
+
+msgid "Kapazität"
+msgstr "Capacity"
+
+msgid "Kategorie/Klasse"
+msgstr "Category/Class"
+
+msgid "Keine Anmeldung auf der Warteliste."
+msgstr "No registration on the waiting list."
+
+msgid "Keine Anmeldungen auf der Warteliste."
+msgstr "No registrations on the waiting list."
+
+msgid "Keine Teilnehmer-Obergrenze gesetzt — die Warteliste füllt sich nicht automatisch."
+msgstr "No participant limit set — the waiting list does not fill automatically."
+
+msgid "Keine ausstehenden Anmeldungen."
+msgstr "No pending registrations."
+
+msgid "Los-Verfahren"
+msgstr "Lottery"
+
+msgid "Nachgerückt: %(dog)s"
+msgstr "Promoted: %(dog)s"
+
+msgid "Noch keine bestätigten Startplätze."
+msgstr "No confirmed start places yet."
+
+msgid "Nächsten nachrücken"
+msgstr "Promote next"
+
+msgid "Startplatz zugeteilt: %(dog)s"
+msgstr "Start place allocated: %(dog)s"
+
+msgid "Startplatz zuteilen"
+msgstr "Allocate start place"
+
+msgid "Warteliste"
+msgstr "Waiting list"
+
+msgid "Wartelisten-Verwaltung"
+msgstr "Waiting list management"
+
+msgid "Wie viele Plätze (älteste zuerst)?"
+msgstr "How many places (oldest first)?"
+
+msgid "Wie viele Plätze auslosen?"
+msgstr "How many places to draw?"
+
+msgid "Zahlungsfrist nach Zuteilung (Tage)"
+msgstr "Payment deadline after allocation (days)"
+
+msgid "Zurück zum Turnier"
+msgstr "Back to event"
+
+msgid "Zuteilen"
+msgstr "Allocate"
+
 # base.html
 #~ msgid "Vereinsportal"
 #~ msgstr "Club Portal"

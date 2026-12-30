@@ -17,6 +17,7 @@ from flask_mail import Message
 from app.extensions import mail
 from app.models import User, Club, Event, EventRun, EventJudge, Judge, PendingRequest, Person, Dog, DogOwner, DogOwnerRole, LicenseKind, Registration, RegistrationStatus, ScheduleBlock, LiveUpdate, Result, ResultImport, ResultPDF, StartNumber, TkaExportBatch, TkaExportRow, TkaImport, TkaFinding, ExchangeExportLog, EventFinalist, CupEvent, CupQualificationRun, CupQualifiedTeam, Document, EventTemplate, ConfirmationPolicy, split_events_upcoming_past
 from app.services.template_service import create_event_from_template
+from app.services.registration_service import should_waitlist, maybe_send_capacity_warning, capacity_state
 from .forms import AddUserForm, ChangePasswordForm, EventForm, EventRunForm, JudgeRequestForm, ClubRequestForm, ProfileForm, HandlerForm, DogForm, DogClassForm, DogDetailsForm, EventRegistrationForm
 
 
@@ -687,6 +688,7 @@ def event_new():
             organiser_club_id=club_id,
             confirmation_policy=(ConfirmationPolicy(form.confirmation_policy.data)
                                  if form.confirmation_policy.data else None),
+            payment_deadline_days=form.payment_deadline_days.data or 7,
             type="regular",
             status="draft",
         )
@@ -1170,6 +1172,7 @@ def event_edit(event_id):
         event.special_ruleset = form.special_ruleset.data or None
         event.confirmation_policy = (ConfirmationPolicy(form.confirmation_policy.data)
                                      if form.confirmation_policy.data else None)
+        event.payment_deadline_days = form.payment_deadline_days.data or 7
         if current_user.is_superadmin:
             if form.club_id.data != 0:
                 # Find default organiser for selected club and link event
@@ -2391,24 +2394,44 @@ def event_view(event_id):
                 status=RegistrationStatus.PENDING,
             )
             # Bestätigungs-Policy anwenden: AUTO → sofort bestätigt; ON_PAYMENT →
-            # bleibt PENDING bis der Veranstalter den Zahlungseingang erfasst.
+            # bleibt PENDING bis der Veranstalter den Zahlungseingang erfasst;
+            # AFTER_DEADLINE → bei erreichter Kapazität auf die Warteliste, sonst
+            # PENDING (Zuteilung + Zahlung erst nach Anmeldeschluss).
             if event.effective_confirmation_policy == ConfirmationPolicy.AUTO:
                 reg.status = RegistrationStatus.CONFIRMED
                 reg.confirmed_at = datetime.utcnow()
+            elif should_waitlist(event):
+                reg.status = RegistrationStatus.WAITLIST
             db.session.add(reg)
             new_regs.append(reg)
             created.append(dog.name)
 
         if new_regs:
             db.session.commit()
+            # 85%-Kapazitätswarnung an den Veranstalter (einmalig; nur AFTER_DEADLINE
+            # mit gesetztem max_participants).
+            try:
+                maybe_send_capacity_warning(event)
+            except Exception as _cap_exc:
+                current_app.logger.warning("Kapazitäts-Warnung fehlgeschlagen: %s", _cap_exc)
             # Bestätigungsmail(s): nach Empfänger-E-Mail gruppieren → EINE Sammel-
             # Mail mit EINEM Gesamt-QR (Summe der Startgelder) pro E-Mail; bei nur
             # einem Hund die normale Einzelmail. So bekommt ein Familienkonto
             # (geteilte E-Mail) eine Mail statt n, und man zahlt einmal.
+            # Wartelisten-Anmeldungen (AFTER_DEADLINE, Kapazität voll) bekommen eine
+            # eigene Benachrichtigung ohne Zahlteil statt der Sammel-Bestätigung.
             from app.services.email_service import (
-                send_registration_confirmation, send_batch_registration_confirmation)
+                send_registration_confirmation, send_batch_registration_confirmation,
+                send_waitlist_notification)
+            waitlisted = [r for r in new_regs if r.status == RegistrationStatus.WAITLIST]
+            confirmable = [r for r in new_regs if r.status != RegistrationStatus.WAITLIST]
+            for reg in waitlisted:
+                try:
+                    send_waitlist_notification(reg)
+                except Exception as _mail_exc:
+                    current_app.logger.warning("Wartelisten-Mail fehlgeschlagen: %s", _mail_exc)
             groups = {}
-            for reg in new_regs:
+            for reg in confirmable:
                 email = reg.handler.email if reg.handler else None
                 groups.setdefault(email, []).append(reg)
             for group in groups.values():
@@ -2572,6 +2595,192 @@ def registration_reject(reg_id):
         db.session.commit()
         flash(_("Anmeldung abgelehnt."), "success")
     return redirect(url_for("club.event_detail", event_id=reg.event_id))
+
+
+# ── Wartelisten-Verwaltung (ConfirmationPolicy.AFTER_DEADLINE) ────────────────
+
+def _allocate_registration(reg):
+    """Teilt einer Anmeldung einen Startplatz zu: Status → CONFIRMED, confirmed_at
+    = jetzt. Die Zuteilungsmail (QR + Zahlungsfrist) wird vom Aufrufer nach dem
+    Commit versendet."""
+    reg.status = RegistrationStatus.CONFIRMED
+    reg.confirmed_at = datetime.utcnow()
+
+
+def _send_allocation_mail(reg):
+    try:
+        from app.services.email_service import send_registration_confirmation
+        send_registration_confirmation(reg, force_payment=True)
+    except Exception as exc:
+        current_app.logger.warning("Zuteilungsmail fehlgeschlagen (Reg %s): %s", reg.id, exc)
+
+
+@club_bp.get("/events/<int:event_id>/waitlist")
+@login_required
+def event_waitlist(event_id):
+    """Wartelisten-Verwaltung: ausstehende, Warteliste- und bestätigte Anmeldungen
+    mit manueller Zuteilung + First-come-/Los-Automatik."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+
+    def _regs(status):
+        return (
+            db.session.execute(
+                db.select(Registration)
+                .filter_by(event_id=event_id, status=status)
+                .order_by(Registration.created_at.asc())
+            ).scalars().all()
+        )
+
+    pending = _regs(RegistrationStatus.PENDING)
+    waitlist = _regs(RegistrationStatus.WAITLIST)
+    confirmed = _regs(RegistrationStatus.CONFIRMED)
+
+    is_full, occupied, max_cap, percent = capacity_state(event)
+    return render_template(
+        "club/event_waitlist.html",
+        event=event,
+        pending=pending,
+        waitlist=waitlist,
+        confirmed=confirmed,
+        occupied=occupied,
+        max_participants=max_cap,
+        percent=round(percent * 100) if percent is not None else None,
+        is_full=is_full,
+    )
+
+
+@club_bp.post("/events/<int:event_id>/waitlist/confirm")
+@login_required
+def event_waitlist_confirm(event_id):
+    """Einzelne Anmeldung (PENDING oder WAITLIST) bestätigen → Startplatz + Mail."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    reg_id = request.form.get("reg_id", type=int)
+    reg = db.session.get(Registration, reg_id) if reg_id else None
+    if not reg or reg.event_id != event_id:
+        abort(404)
+    if reg.status in (RegistrationStatus.PENDING, RegistrationStatus.WAITLIST, RegistrationStatus.SUBMITTED):
+        _allocate_registration(reg)
+        db.session.commit()
+        _send_allocation_mail(reg)
+        flash(_("Startplatz zugeteilt: %(dog)s", dog=reg.dog.name if reg.dog else "?"), "success")
+    return redirect(url_for("club.event_waitlist", event_id=event_id))
+
+
+@club_bp.post("/events/<int:event_id>/waitlist/reject")
+@login_required
+def event_waitlist_reject(event_id):
+    """Einzelne Wartelisten-Anmeldung ablehnen → CANCELLED + Absagemail."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    reg_id = request.form.get("reg_id", type=int)
+    reg = db.session.get(Registration, reg_id) if reg_id else None
+    if not reg or reg.event_id != event_id:
+        abort(404)
+    if reg.status != RegistrationStatus.CANCELLED:
+        reg.status = RegistrationStatus.CANCELLED
+        db.session.commit()
+        try:
+            from app.services.email_service import send_rejection_email
+            send_rejection_email(reg)
+        except Exception as exc:
+            current_app.logger.warning("Absagemail fehlgeschlagen (Reg %s): %s", reg.id, exc)
+        flash(_("Anmeldung abgelehnt: %(dog)s", dog=reg.dog.name if reg.dog else "?"), "success")
+    return redirect(url_for("club.event_waitlist", event_id=event_id))
+
+
+def _bulk_allocate(event_id, registrations):
+    """Teilt eine Liste von Anmeldungen zu (commit + Mails). Rückgabe: Anzahl."""
+    for reg in registrations:
+        _allocate_registration(reg)
+    if registrations:
+        db.session.commit()
+        for reg in registrations:
+            _send_allocation_mail(reg)
+    return len(registrations)
+
+
+@club_bp.post("/events/<int:event_id>/waitlist/first-come")
+@login_required
+def event_waitlist_first_come(event_id):
+    """First-come: die N ältesten Wartelisten-Anmeldungen zuteilen."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    count = request.form.get("count", type=int) or 0
+    if count < 1:
+        flash(_("Bitte eine Anzahl ≥ 1 angeben."), "warning")
+        return redirect(url_for("club.event_waitlist", event_id=event_id))
+    regs = (
+        db.session.execute(
+            db.select(Registration)
+            .filter_by(event_id=event_id, status=RegistrationStatus.WAITLIST)
+            .order_by(Registration.created_at.asc())
+            .limit(count)
+        ).scalars().all()
+    )
+    n = _bulk_allocate(event_id, regs)
+    flash(_("%(n)d Startplätze nach First-come zugeteilt.", n=n), "success")
+    return redirect(url_for("club.event_waitlist", event_id=event_id))
+
+
+@club_bp.post("/events/<int:event_id>/waitlist/lottery")
+@login_required
+def event_waitlist_lottery(event_id):
+    """Los-Verfahren: N zufällige Wartelisten-Anmeldungen zuteilen."""
+    import random
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    count = request.form.get("count", type=int) or 0
+    if count < 1:
+        flash(_("Bitte eine Anzahl ≥ 1 angeben."), "warning")
+        return redirect(url_for("club.event_waitlist", event_id=event_id))
+    pool = (
+        db.session.execute(
+            db.select(Registration)
+            .filter_by(event_id=event_id, status=RegistrationStatus.WAITLIST)
+        ).scalars().all()
+    )
+    chosen = random.sample(pool, min(count, len(pool)))
+    n = _bulk_allocate(event_id, chosen)
+    flash(_("%(n)d Startplätze per Los zugeteilt.", n=n), "success")
+    return redirect(url_for("club.event_waitlist", event_id=event_id))
+
+
+@club_bp.post("/events/<int:event_id>/waitlist/promote-next")
+@login_required
+def event_waitlist_promote_next(event_id):
+    """Nachrücken: die älteste Wartelisten-Anmeldung zuteilen (nach Storno)."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+    reg = (
+        db.session.execute(
+            db.select(Registration)
+            .filter_by(event_id=event_id, status=RegistrationStatus.WAITLIST)
+            .order_by(Registration.created_at.asc())
+            .limit(1)
+        ).scalars().first()
+    )
+    if not reg:
+        flash(_("Keine Anmeldung auf der Warteliste."), "info")
+        return redirect(url_for("club.event_waitlist", event_id=event_id))
+    _allocate_registration(reg)
+    db.session.commit()
+    _send_allocation_mail(reg)
+    flash(_("Nachgerückt: %(dog)s", dog=reg.dog.name if reg.dog else "?"), "success")
+    return redirect(url_for("club.event_waitlist", event_id=event_id))
 
 
 @club_bp.post("/registrations/<int:reg_id>/delete")
