@@ -1,6 +1,33 @@
 {% extends "base.html" %}
 {% block title %}{{ event.name }}{% endblock %}
 
+{% set _meta_desc = event.name ~ (' – ' ~ event.location if event.location else '') ~ (' – ' ~ event.starts_at.strftime('%d.%m.%Y') if event.starts_at else '') ~ '. Agility-Turnier, Online-Anmeldung über das AgilityPortal.' %}
+{% block meta_description %}{{ _meta_desc }}{% endblock %}
+{% block og_title %}{{ event.name }}{% endblock %}
+{% block og_description %}{{ _meta_desc }}{% endblock %}
+{% block og_type %}event{% endblock %}
+{% block canonical %}{{ url_for('public_events.public_overview', event_id=event.id, _external=True) }}{% endblock %}
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SportsEvent",
+  "name": {{ event.name|tojson }},
+  {% if event.starts_at %}"startDate": {{ event.starts_at.strftime('%Y-%m-%d')|tojson }},{% endif %}
+  {% if event.ends_at %}"endDate": {{ event.ends_at.strftime('%Y-%m-%d')|tojson }},{% endif %}
+  "eventStatus": "https://schema.org/EventScheduled",
+  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+  "url": {{ url_for('public_events.public_overview', event_id=event.id, _external=True)|tojson }},
+  "location": {
+    "@type": "Place",
+    "name": {{ (event.location or 'Schweiz')|tojson }},
+    "address": { "@type": "PostalAddress", "addressCountry": "CH" }
+  }{% if event.organiser_club %},
+  "organizer": { "@type": "Organization", "name": {{ event.organiser_club.name|tojson }} }{% endif %}
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <div class="container py-4">
 
