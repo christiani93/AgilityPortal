@@ -18,6 +18,13 @@ def create_app():
     app = Flask(__name__, instance_relative_config=True)
     os.makedirs(app.instance_path, exist_ok=True)
 
+    # Hinter dem HostPoint-Reverse-Proxy terminiert TLS beim Proxy; die App sieht
+    # intern http. ProxyFix wertet X-Forwarded-Proto/Host aus, damit url_for(
+    # _external=True) wieder https-Links erzeugt (QR-Bilder/Links in Mails,
+    # Newsletter-Bestätigung). Ohne die Header (lokal/Tests) wirkungslos.
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
     # crashguard: Crash-/Fehler-Erfassung (URL+Token via CRASHGUARD_URL/_TOKEN env;
     # ohne gesetzte Env nur lokales Schreiben, kein Versand).
     try:
