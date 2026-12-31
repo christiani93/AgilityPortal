@@ -4787,6 +4787,10 @@ def event_live_json(event_id):
         schedule_json[_ring] = []
         for _it in _items:
             _blk = _it["block"]
+            # Richter wie im export.zip: b.judge leitet den Richter ab (verknüpfter
+            # EventRun ODER direkt am gemischten/Open-Block). Null-sicher, da
+            # Nicht-Lauf-Segmente (Umbau/Briefing) keinen Block/Richter haben.
+            _blk_judge = getattr(_blk, "judge", None)
             schedule_json[_ring].append({
                 "segment":      _it["segment"],
                 "label":        _it["label"],
@@ -4797,6 +4801,8 @@ def event_live_json(event_id):
                 "category_code":getattr(_blk, "category_code", None),
                 "class_level":  getattr(_blk, "class_level", None),
                 "block_type":   getattr(_blk, "block_type", "run"),
+                "judge_ais_id": _blk_judge.ais_judge_id if _blk_judge else None,
+                "judge_name":   _blk_judge.full_name if _blk_judge else None,
             })
 
     # ── Hochgeladene PDFs ─────────────────────────────────────────────────────

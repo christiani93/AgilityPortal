@@ -95,3 +95,39 @@ def test_startlist_classes_excludes_cancelled(app):
         data = app.test_client().get(f"/club/api/events/{ev.id}/live.json").get_json()
         pairs = [(c["category_code"], c["class_level"]) for c in data["startlist_classes"]]
         assert pairs == [("Large", 3)]
+
+
+def test_schedule_block_exposes_judge_fields(app):
+    """live.json-Zeitplanblöcke tragen den Richter (judge_ais_id/judge_name),
+    damit agilityevents.ch ihn pro Lauf-Block anzeigen kann — gespiegelt vom
+    export.zip. Null-sicher: Nicht-Lauf-Segmente/Blöcke ohne Richter → None.
+    Anfrage code-8f (AgilityEvents) 2026-12-31."""
+    with app.app_context():
+        ev = _event()
+        judge = M.Judge(first_name="Ismael", last_name="Elpida", ais_judge_id=4711)
+        db.session.add(judge)
+        db.session.flush()
+        # Lauf-Block mit direktem Richter (ohne EventRun → judge-Property fällt
+        # auf direct_judge zurück) + ein Block ganz ohne Richter.
+        db.session.add_all([
+            M.ScheduleBlock(event_id=ev.id, ring="Ring 1", block_type="run",
+                            discipline="jumping", category_code="Large",
+                            class_level=1, judge_id=judge.id, sort_index=0),
+            M.ScheduleBlock(event_id=ev.id, ring="Ring 1", block_type="run",
+                            discipline="agility", category_code="Small",
+                            class_level=1, sort_index=1),
+        ])
+        db.session.commit()
+
+        data = app.test_client().get(f"/club/api/events/{ev.id}/live.json").get_json()
+        items = data["schedule"]["Ring 1"]
+        with_judge = [b for b in items if b.get("judge_name")]
+        assert any(
+            b["judge_name"] == "Ismael Elpida" and b["judge_ais_id"] == 4711
+            for b in with_judge
+        )
+        # Block ohne Richter liefert die Felder als None (nicht fehlend/Crash).
+        no_judge = [b for b in items
+                    if b.get("category_code") == "Small" and b["block_type"] == "run"]
+        assert no_judge and all(
+            b["judge_name"] is None and b["judge_ais_id"] is None for b in no_judge)
