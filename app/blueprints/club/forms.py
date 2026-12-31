@@ -59,6 +59,11 @@ class EventForm(FlaskForm):
     pruefungsleiter = StringField(_("Prüfungsleiter"), validators=[Optional(), Length(max=255)])
     max_participants = IntegerField(_("Max. Starter"), validators=[Optional(), NumberRange(min=1)])
     entry_fee = DecimalField(_("Startgeld (CHF)"), validators=[Optional(), NumberRange(min=0)], places=2)
+    # Zuschläge pro Sonderwertung (additiv). Nur relevant, wenn das Event die
+    # jeweilige Wertung anbietet (has_evaluation / allows_fmbb).
+    surcharge_skbs_sm = DecimalField(_("Zuschlag SKBS-SM (CHF)"), validators=[Optional(), NumberRange(min=0)], places=2)
+    surcharge_fmbb    = DecimalField(_("Zuschlag FMBB (CHF)"), validators=[Optional(), NumberRange(min=0)], places=2)
+    surcharge_bccs_sm = DecimalField(_("Zuschlag BCCS-SM (CHF)"), validators=[Optional(), NumberRange(min=0)], places=2)
     allows_bitches_in_season = BooleanField(_("Läufige Hündinnen erlaubt"))
     bitches_in_season_start_last = BooleanField(_("Läufige Hündinnen starten am Schluss der Kategorie"))
     notes_public = TextAreaField(_("Bemerkungen (öffentlich)"), validators=[Optional()])

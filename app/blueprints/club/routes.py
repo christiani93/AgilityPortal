@@ -686,6 +686,9 @@ def event_new():
             pruefungsleiter=form.pruefungsleiter.data.strip() if form.pruefungsleiter.data else None,
             max_participants=form.max_participants.data or None,
             entry_fee=form.entry_fee.data or None,
+            surcharge_skbs_sm=form.surcharge_skbs_sm.data or None,
+            surcharge_fmbb=form.surcharge_fmbb.data or None,
+            surcharge_bccs_sm=form.surcharge_bccs_sm.data or None,
             allows_bitches_in_season=form.allows_bitches_in_season.data,
             bitches_in_season_start_last=form.bitches_in_season_start_last.data,
             registration_external=form.registration_external.data,
@@ -822,6 +825,9 @@ def event_duplicate_as_test(event_id):
         registration_url=source.registration_url,
         max_participants=source.max_participants,
         entry_fee=source.entry_fee,
+        surcharge_skbs_sm=source.surcharge_skbs_sm,
+        surcharge_fmbb=source.surcharge_fmbb,
+        surcharge_bccs_sm=source.surcharge_bccs_sm,
         notes_public=source.notes_public,
         startnumber_schema=source.startnumber_schema,
         run_time_config=source.run_time_config,
@@ -1184,6 +1190,9 @@ def event_edit(event_id):
                                      if form.confirmation_policy.data else None)
         # None = Veranstalter-Default erben (Frist pro Veranstalter unter /club/organisers)
         event.payment_deadline_days = form.payment_deadline_days.data or None
+        event.surcharge_skbs_sm = form.surcharge_skbs_sm.data or None
+        event.surcharge_fmbb = form.surcharge_fmbb.data or None
+        event.surcharge_bccs_sm = form.surcharge_bccs_sm.data or None
         if current_user.is_superadmin:
             if form.club_id.data != 0:
                 # Find default organiser for selected club and link event

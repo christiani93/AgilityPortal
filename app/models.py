@@ -523,6 +523,13 @@ class Event(db.Model):
     registration_url = db.Column(db.String(500), nullable=True)
     max_participants = db.Column(db.Integer, nullable=True)
     entry_fee = db.Column(db.Numeric(10, 2), nullable=True)
+    # Zuschläge pro Sonderwertung (additiv): wer die Wertung läuft, zahlt Startgeld
+    # + den jeweiligen Zuschlag. Getrennt, da ein Team z.B. SKBS-SM UND FMBB laufen
+    # kann (beide Zuschläge addieren sich). NULL/0 = kein Zuschlag. Siehe
+    # Registration.total_fee. (Teilnehmer-Selbstauswahl folgt mit dem 403-Gate.)
+    surcharge_skbs_sm = db.Column(db.Numeric(10, 2), nullable=True)
+    surcharge_fmbb    = db.Column(db.Numeric(10, 2), nullable=True)
+    surcharge_bccs_sm = db.Column(db.Numeric(10, 2), nullable=True)
     notes_public = db.Column(db.Text, nullable=True)
     lizenzcheck_done_at = db.Column(db.DateTime, nullable=True)
     lizenzcheck_report  = db.Column(db.Text, nullable=True)
@@ -1111,6 +1118,31 @@ class Registration(db.Model):
     event = db.relationship("Event")
     dog = db.relationship("Dog")
     handler = db.relationship("Person")
+
+    @property
+    def applied_surcharge(self):
+        """Summe der Sonderwertungs-Zuschläge dieser Anmeldung: pro aktivem Flag
+        (skbs_sm/is_fmbb/bccs_sm) der am Event hinterlegte Zuschlag, additiv."""
+        from decimal import Decimal
+        ev = self.event
+        total = Decimal("0")
+        if ev is None:
+            return total
+        if self.skbs_sm and ev.surcharge_skbs_sm:
+            total += ev.surcharge_skbs_sm
+        if self.is_fmbb and ev.surcharge_fmbb:
+            total += ev.surcharge_fmbb
+        if self.bccs_sm and ev.surcharge_bccs_sm:
+            total += ev.surcharge_bccs_sm
+        return total
+
+    @property
+    def total_fee(self):
+        """Gesamtpreis dieser Anmeldung: Startgeld + aktive Zuschläge. None, wenn
+        das Event kein Startgeld hat (kostenlos → kein QR/Betrag)."""
+        if self.event is None or self.event.entry_fee is None:
+            return None
+        return self.event.entry_fee + self.applied_surcharge
 
     @property
     def club_display_name(self):

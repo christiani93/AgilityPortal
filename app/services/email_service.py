@@ -15,6 +15,7 @@ import threading
 import time
 import logging
 from datetime import timedelta
+from decimal import Decimal
 
 from flask import render_template, current_app
 from flask_mail import Message
@@ -101,7 +102,7 @@ def send_registration_confirmation(registration, force_payment: bool = False) ->
             class_level=class_level,
             is_confirmed=is_confirmed,
             awaiting_payment=awaiting_payment,
-            entry_fee=event.entry_fee,
+            entry_fee=registration.total_fee if registration.total_fee is not None else event.entry_fee,
             payment_info=event.payment_info,
             bank=bank,
             qr_url=qr_url,
@@ -179,7 +180,11 @@ def send_batch_registration_confirmation(registrations) -> None:
         bank = None
         qr_url = None
         qr_purpose = None
-        total_fee = (float(event.entry_fee) * len(regs)) if event.entry_fee else None
+        # Summe inkl. Sonderwertungs-Zuschläge je Anmeldung (gemischt möglich).
+        total_fee = (
+            float(sum((r.total_fee for r in regs), Decimal("0")))
+            if event.entry_fee else None
+        )
         # AFTER_DEADLINE: kein Zahlteil in der Eingangsbestätigung (s. Einzelmail).
         if organiser and organiser.has_payment_qr and not event.defers_payment_until_deadline:
             bank = {

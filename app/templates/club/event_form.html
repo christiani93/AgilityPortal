@@ -111,6 +111,41 @@
         </div>
       </div>
 
+      {# Sonderwertungs-Zuschläge: additiv zum Startgeld, getrennt pro Wertung
+         (ein Team kann SKBS-SM UND FMBB laufen → beide Zuschläge). Bei NEU-Anlage
+         alle anzeigen (Wertungen werden im selben Formular gewählt); beim Bearbeiten
+         nur die tatsächlich angebotenen. #}
+      {% set show_skbs = (not event) or event.has_evaluation('skbs_sm') %}
+      {% set show_fmbb = (not event) or event.allows_fmbb %}
+      {% set show_bccs = (not event) or event.has_evaluation('bccs_sm') %}
+      {% if show_skbs or show_fmbb or show_bccs %}
+      <div class="border rounded p-2 mb-3 bg-light">
+        <div class="small fw-bold text-muted mb-2">🏅 {{ _('Zuschläge Sonderwertungen') }}
+          <span class="fw-normal">({{ _('additiv zum Startgeld; nur für Teilnehmer der jeweiligen Wertung') }})</span>
+        </div>
+        <div class="row g-2">
+          {% if show_skbs %}
+          <div class="col-sm-4">
+            {{ form.surcharge_skbs_sm.label(class="form-label small mb-1") }}
+            {{ form.surcharge_skbs_sm(class="form-control form-control-sm", placeholder="z.B. 10.00") }}
+          </div>
+          {% endif %}
+          {% if show_fmbb %}
+          <div class="col-sm-4">
+            {{ form.surcharge_fmbb.label(class="form-label small mb-1") }}
+            {{ form.surcharge_fmbb(class="form-control form-control-sm", placeholder="z.B. 10.00") }}
+          </div>
+          {% endif %}
+          {% if show_bccs %}
+          <div class="col-sm-4">
+            {{ form.surcharge_bccs_sm.label(class="form-label small mb-1") }}
+            {{ form.surcharge_bccs_sm(class="form-control form-control-sm", placeholder="z.B. 10.00") }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
       <div class="mb-3">
         {{ form.confirmation_policy.label(class="form-label") }}
         {{ form.confirmation_policy(class="form-select") }}

@@ -8,6 +8,7 @@ keine neue DB-Spalte nötig, nicht enumerierbar.
 """
 
 import logging
+from decimal import Decimal
 
 from flask import current_app, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
@@ -63,7 +64,7 @@ def payment_qr_png_for_registration(registration) -> bytes:
         creditor_postal_code=organiser.payment_creditor_postal_code,
         creditor_city=organiser.payment_creditor_city,
         creditor_country=organiser.payment_creditor_country or "CH",
-        amount=event.entry_fee,
+        amount=registration.total_fee if registration.total_fee is not None else event.entry_fee,
         message=qr_message(event, registration.dog),
     )
     return swiss_qr.render_qr_png(payload)
@@ -123,7 +124,8 @@ def payment_qr_png_for_registrations(registrations) -> bytes:
         raise ValueError("Veranstalter hat keine Bankangaben für Swiss-QR")
     if any(r.event_id != event.id for r in regs):
         raise ValueError("Sammel-QR nur für Anmeldungen desselben Events")
-    total = (float(event.entry_fee) * len(regs)) if event.entry_fee else None
+    # Summe inkl. Sonderwertungs-Zuschläge je Anmeldung (gemischt möglich).
+    total = float(sum((r.total_fee for r in regs), Decimal("0"))) if event.entry_fee else None
     payload = swiss_qr.build_spc_payload(
         iban=organiser.payment_iban,
         creditor_name=organiser.payment_creditor_name,
