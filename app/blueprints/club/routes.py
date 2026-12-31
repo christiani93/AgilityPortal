@@ -4211,6 +4211,26 @@ def schedule_save_rings(event_id):
     return redirect(url_for("club.event_schedule", event_id=event_id))
 
 
+@club_bp.post("/events/<int:event_id>/schedule/visibility")
+@login_required
+def schedule_set_visibility(event_id):
+    """Schaltet den Zeitplan öffentlich (sichtbar auf der Event-Landingpage)
+    oder wieder privat. Ohne diesen Schalter bleibt die öffentliche
+    Zeitplan-Seite auf 403 und der Link auf der Übersicht ausgeblendet."""
+    event = db.session.get(Event, event_id)
+    if not event:
+        abort(404)
+    _assert_event_access(event)
+
+    event.schedule_public = bool(request.form.get("schedule_public"))
+    db.session.commit()
+    if event.schedule_public:
+        flash(_("Zeitplan ist jetzt öffentlich sichtbar."), "success")
+    else:
+        flash(_("Zeitplan ist jetzt wieder privat."), "info")
+    return redirect(url_for("club.event_schedule", event_id=event_id))
+
+
 @club_bp.post("/events/<int:event_id>/schedule/settings")
 @login_required
 def schedule_save_settings(event_id):
