@@ -31,7 +31,11 @@ Details Memory: `project_waitlist_part2_implementation_plan`, `project_seo_searc
       submitten. Das ist der Schritt, der tatsächlich in den Google-Index bringt. Ggf. Anleitung von Claude anfordern.
 - [ ] Optional/Phase 3 Warteliste: Reminder-Mail vor Zahlungsfrist, optionaler Auto-Storno bei Nicht-Zahlung, CSV-Export der Warteliste.
 - [ ] Optional: dedizierte Marketing-Startseite (aktuell ist `/` login-gated Dashboard, SEO-Landing = `/events`) — Scope mit Chris klären.
-- [ ] Info AgilityEvents (Peer): Richter stehen BEREITS in `/club/api/events/<id>/live.json` (`judge_ais_id`/`judge_name` pro run-Block) — keine Portal-Änderung nötig.
+- [x] **Richter im öffentlichen live.json** (`9d85242`, LIVE): `judge_ais_id`/`judge_name` jetzt pro
+      Zeitplanblock in `/club/api/events/<id>/live.json` (vorher NUR im organisator-internen
+      export.zip — meine frühere Notiz „stehen BEREITS drin" war falsch, Peer code-8f hat korrigiert).
+      Über `block.judge` abgeleitet (EventRun ODER direkter Richter), null-sicher. Prod-verifiziert an
+      Event 57 (`3995 / "Anna Schönenberger"`). AgilityEvents (code-8f) verdrahtet es in die Block-Titel.
 
 
 ## Session 2026-12-29 (Teil 2) — Gemischte Open-Läufe (Zeitplan + Software) + Warteliste-Einstellung
