@@ -4366,9 +4366,15 @@ def schedule_block_add(event_id):
             )
             db.session.add(block)
             # Block mit fachlichem Lauf verknüpfen; Richter (falls gewählt) am Lauf.
+            # Gemischter Open-Block (category/class_level NULL) findet keinen EventRun
+            # → Richter direkt am Block setzen (sonst ginge er verloren), analog zu
+            # schedule_block_set_judge.
             run = link_block_to_run(block)
-            if run is not None and judge_id:
-                run.judge_id = judge_id
+            if judge_id:
+                if run is not None:
+                    run.judge_id = judge_id
+                else:
+                    block.judge_id = judge_id
             created += 1
 
         db.session.commit()

@@ -102,6 +102,38 @@ def test_set_judge_on_mixed_run_block_without_category_class(app):
         assert block.judge.full_name == "Ismael Elpida"
 
 
+def test_add_mixed_open_block_with_judge_keeps_judge(app):
+    """Beim ANLEGEN eines gemischten Open-Blocks (keine Kategorie/Klasse) mit
+    gewähltem Richter muss der Richter erhalten bleiben: da kein EventRun
+    entsteht, gehört er direkt an den Block (ScheduleBlock.judge_id). Regression
+    für Bug 31.12.2026: schedule_block_add setzte den Richter nur am Lauf und
+    verwarf ihn, wenn kein Lauf gefunden wurde."""
+    with app.app_context():
+        event_id, admin_id, judge_a_id, judge_b_id = _seed_event_with_judges()
+        db.session.add(M.EventJudge(event_id=event_id, judge_id=judge_a_id))
+        db.session.commit()
+        client = app.test_client()
+        _login(client, admin_id)
+
+        resp = client.post(f"/club/events/{event_id}/schedule/add", data={
+            "block_type": "run",
+            "ring": "Ring 1",
+            "run_type": "open",
+            "category": "",       # gemischt über Kategorien
+            "class_level": "",    # gemischt über Klassen
+            "title": "Open Best of Day",
+            "judge_id": str(judge_a_id),
+        })
+        assert resp.status_code == 302
+        block = db.session.execute(
+            db.select(M.ScheduleBlock).filter_by(
+                event_id=event_id, block_type="run", discipline="open")
+        ).scalar_one()
+        assert block.event_run_id is None      # kein EventRun für gemischt
+        assert block.judge_id == judge_a_id    # Richter am Block erhalten
+        assert block.judge.full_name == "Ismael Elpida"
+
+
 def test_set_judge_on_existing_final_block(app):
     with app.app_context():
         event_id, admin_id, judge_a_id, judge_b_id = _seed_event_with_judges()
