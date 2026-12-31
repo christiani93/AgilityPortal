@@ -36,13 +36,22 @@
           <td><strong>{{ o.name }}</strong></td>
           <td colspan="2">
             <form method="post" action="{{ url_for('club.organiser_settings_save', organiser_id=o.id) }}">
-              <div class="mb-2">
-                <label class="form-label small mb-1">{{ _('Startplatz-Bestätigung') }}</label>
-                <select name="default_confirmation_policy" class="form-select form-select-sm">
-                  {% for code, label in policies %}
-                  <option value="{{ code }}" {% if o.default_confirmation_policy and o.default_confirmation_policy.value == code %}selected{% endif %}>{{ label }}</option>
-                  {% endfor %}
-                </select>
+              <div class="row g-2 mb-2">
+                <div class="col-sm-8">
+                  <label class="form-label small mb-1">{{ _('Startplatz-Bestätigung') }}</label>
+                  <select name="default_confirmation_policy" class="form-select form-select-sm">
+                    {% for code, label in policies %}
+                    <option value="{{ code }}" {% if o.default_confirmation_policy and o.default_confirmation_policy.value == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-sm-4">
+                  <label class="form-label small mb-1">{{ _('Zahlungsfrist (Tage)') }}</label>
+                  <input type="number" name="default_payment_deadline_days" min="1" max="90"
+                         class="form-control form-control-sm"
+                         value="{{ o.default_payment_deadline_days or 7 }}"
+                         title="{{ _('Tage ab Zuteilung aus der Warteliste, die ein Starter zum Zahlen hat (nur bei «Zuteilung nach Anmeldeschluss» relevant).') }}">
+                </div>
               </div>
 
               <div class="border rounded p-2 mb-2 bg-light">

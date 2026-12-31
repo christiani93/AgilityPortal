@@ -165,6 +165,10 @@ class Organiser(db.Model):
         default=ConfirmationPolicy.AUTO,
         nullable=False,
     )
+    # Standard-Zahlungsfrist (Tage ab Zuteilung) dieses Veranstalters; wird bei
+    # neuen Events geerbt, pro Event übersteuerbar (analog default_confirmation_policy).
+    # Nur bei AFTER_DEADLINE relevant. Siehe Event.effective_payment_deadline_days.
+    default_payment_deadline_days = db.Column(db.Integer, default=7, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     notes = db.Column(db.Text, nullable=True)
@@ -567,10 +571,11 @@ class Event(db.Model):
 
     # Warteliste/Überbuchung (ConfirmationPolicy.AFTER_DEADLINE):
     # payment_deadline_days = Frist in Tagen, die ein zugeteilter Starter ab der
-    # Zuteilung zum Zahlen hat (Anzeige in der Zuteilungsmail); vom Veranstalter
-    # wählbar. capacity_warning_sent_at = Zeitpunkt der einmaligen 85%-Warnung an
-    # den Veranstalter (Idempotenz — pro Event nur einmal).
-    payment_deadline_days = db.Column(db.Integer, default=7, nullable=False)
+    # Zuteilung zum Zahlen hat (Anzeige in der Zuteilungsmail). NULL = Veranstalter-
+    # Default erben (Organiser.default_payment_deadline_days) — s.
+    # effective_payment_deadline_days. capacity_warning_sent_at = Zeitpunkt der
+    # einmaligen 85%-Warnung an den Veranstalter (Idempotenz — pro Event nur einmal).
+    payment_deadline_days = db.Column(db.Integer, nullable=True)
     capacity_warning_sent_at = db.Column(db.DateTime, nullable=True)
 
     # Test-Flag: Testevent wird auf Teilnehmerseite nicht angezeigt
@@ -747,6 +752,21 @@ class Event(db.Model):
         (ConfirmationPolicy.AFTER_DEADLINE). Dann enthält die Eingangsbestätigung
         KEINEN QR-/Zahlteil; der geht erst bei der Zuteilung durch den Veranstalter raus."""
         return self.effective_confirmation_policy == ConfirmationPolicy.AFTER_DEADLINE
+
+    @property
+    def effective_payment_deadline_days(self):
+        """Wirksame Zahlungsfrist (Tage ab Zuteilung): Event-Override, sonst
+        Veranstalter-Default, sonst 7. Spiegelt effective_confirmation_policy
+        (Event erbt via organiser bzw. Default-Organiser des Clubs)."""
+        if self.payment_deadline_days is not None:
+            return self.payment_deadline_days
+        org = self.organiser
+        if org is None and self.organiser_club_id:
+            org = Organiser.query.filter_by(
+                club_id=self.organiser_club_id, slug="default").first()
+        if org is not None and org.default_payment_deadline_days:
+            return org.default_payment_deadline_days
+        return 7
 
 
 def split_events_upcoming_past(events_sorted_asc):

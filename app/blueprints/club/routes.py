@@ -288,6 +288,14 @@ def organiser_settings_save(organiser_id):
         return redirect(url_for("club.organiser_settings"))
     organiser.default_confirmation_policy = ConfirmationPolicy(policy_val)
 
+    # Standard-Zahlungsfrist (Tage ab Zuteilung). Leer/ungültig → Default 7.
+    deadline_raw = (request.form.get("default_payment_deadline_days") or "").strip()
+    try:
+        deadline_val = int(deadline_raw)
+    except (TypeError, ValueError):
+        deadline_val = 7
+    organiser.default_payment_deadline_days = min(max(deadline_val, 1), 90)
+
     # Bankangaben für den Swiss-QR-Zahlcode (leer = kein QR in der Bestätigungsmail)
     def _clean(key, limit):
         return (request.form.get(key) or "").strip()[:limit] or None
@@ -688,7 +696,9 @@ def event_new():
             organiser_club_id=club_id,
             confirmation_policy=(ConfirmationPolicy(form.confirmation_policy.data)
                                  if form.confirmation_policy.data else None),
-            payment_deadline_days=form.payment_deadline_days.data or 7,
+            # None = Veranstalter-Default erben (Feld aktuell nicht im Event-Formular;
+            # die Frist wird pro Veranstalter unter /club/organisers gepflegt).
+            payment_deadline_days=form.payment_deadline_days.data or None,
             type="regular",
             status="draft",
         )
@@ -1172,7 +1182,8 @@ def event_edit(event_id):
         event.special_ruleset = form.special_ruleset.data or None
         event.confirmation_policy = (ConfirmationPolicy(form.confirmation_policy.data)
                                      if form.confirmation_policy.data else None)
-        event.payment_deadline_days = form.payment_deadline_days.data or 7
+        # None = Veranstalter-Default erben (Frist pro Veranstalter unter /club/organisers)
+        event.payment_deadline_days = form.payment_deadline_days.data or None
         if current_user.is_superadmin:
             if form.club_id.data != 0:
                 # Find default organiser for selected club and link event

@@ -60,6 +60,40 @@ def test_after_deadline_inherits_from_organiser():
     assert ev.defers_payment_until_deadline is True
 
 
+# ── Zahlungsfrist (Veranstalter-Default + Event-Override, analog zur Policy) ──
+
+def test_payment_deadline_event_override_wins():
+    ev = Event(payment_deadline_days=14)
+    assert ev.effective_payment_deadline_days == 14
+
+
+def test_payment_deadline_inherits_from_linked_organiser():
+    org = Organiser(default_payment_deadline_days=21)
+    ev = Event(payment_deadline_days=None)
+    ev.organiser = org
+    assert ev.effective_payment_deadline_days == 21
+
+
+def test_payment_deadline_fallback_7_when_nothing_set():
+    ev = Event(payment_deadline_days=None)  # kein organiser
+    assert ev.effective_payment_deadline_days == 7
+
+
+def test_payment_deadline_fallback_to_club_default_organiser(database):
+    club = Club(name="Fristverein", vereinsnummer="8881")
+    database.session.add(club)
+    database.session.flush()
+    database.session.add(Organiser(
+        club_id=club.id, name="Fristverein", slug="default",
+        default_confirmation_policy=ConfirmationPolicy.AFTER_DEADLINE,
+        default_payment_deadline_days=10))
+    database.session.commit()
+
+    ev = Event(name="E", starts_at=datetime(2027, 3, 1),
+               organiser_club_id=club.id, payment_deadline_days=None)
+    assert ev.effective_payment_deadline_days == 10
+
+
 def test_waitlist_status_exists():
     assert RegistrationStatus.WAITLIST.value == "WAITLIST"
     # Bestehende Status unberührt.

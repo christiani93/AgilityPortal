@@ -86,9 +86,11 @@ def send_registration_confirmation(registration, force_payment: bool = False) ->
             qr_purpose = payment_qr.qr_message(event, dog)
 
         # Zahlungsfrist nur bei der Zuteilung aus der Warteliste anzeigen.
+        # effective_payment_deadline_days: Event-Override, sonst Veranstalter-Default.
         payment_deadline = None
-        if force_payment and registration.confirmed_at and event.payment_deadline_days:
-            payment_deadline = registration.confirmed_at + timedelta(days=event.payment_deadline_days)
+        if force_payment and registration.confirmed_at:
+            payment_deadline = registration.confirmed_at + timedelta(
+                days=event.effective_payment_deadline_days)
 
         html_body = render_template(
             "email/registration_confirmation.html",
