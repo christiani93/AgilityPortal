@@ -1,5 +1,114 @@
 # AgilityPortal — Offene Punkte
 
+## Session 2026-12-31
+- [x] **Richter bei gemischten Open-Blöcken fix** (`b90d6ae`, LIVE): `schedule_block_add`
+      setzte den Richter nur am EventRun; gemischte Open-Blöcke (Kat/Klasse NULL) finden
+      keinen Lauf → Richter ging beim Anlegen verloren. Jetzt direkt am Block
+      (`ScheduleBlock.judge_id`), analog zur bereits korrekten `schedule_block_set_judge`.
+      Regressionstest ergänzt. (Bereits ohne Richter angelegte Blöcke: nachträglich via
+      Zeitplan-Dropdown setzbar, kein Backfill nötig.)
+- [ ] **⚠️ Vorbestehende Test-Flakiness (reihenfolgeabhängig, NICHT durch obigen Fix):**
+      Volle Suite = **6 failed / 446 passed** auf main (ohne meine Änderungen), aber die
+      betroffenen Tests (`test_schedule_mixed_run_planning.py::test_insert_fully_mixed_block`,
+      `::test_insert_per_category_open_block_and_dedup` u.a.) passen **einzeln grün**. Also
+      State-Leak zwischen Tests (Pollution), keine echten Produkt-Bugs. Erklärt die
+      Diskrepanz zum „451 grün" vom 29./30.12. (andere Reihenfolge/Timing). `test_club_
+      schedule_visibility.py` (aus `2b8291d`) als direkter Verursacher ausgeschlossen (2er-
+      Kombi grün). Zu untersuchen: welche Datei leakt (z.B. monkeypatch/Modul-Cache ohne
+      Teardown) — braucht Test-Reihenfolge-Bisect.
+
+## Session 2026-12-30 — Warteliste Teil 2 + SEO + ProxyFix (ALLE LIVE)
+Details Memory: `project_waitlist_part2_implementation_plan`, `project_seo_search_visibility`, `reference_live_json_judge_and_public_routes`.
+- [x] **Warteliste Teil 2 LIVE** (`871d32c`, Migr. `waitlist02`): Hard-Stop + 85%-Warnung (`capacity_warning_sent_at`),
+      Überbuchung→WAITLIST auto im Anmelde-Flow, Admin-UI `/club/events/<id>/waitlist` (bestätigen/ablehnen/First-come/Los/Nachrücken),
+      Zuteilungsmail QR+Zahlungsfrist (`send_registration_confirmation(reg, force_payment=True)` + `Event.payment_deadline_days`).
+      `registration_service.py`: capacity_state/should_waitlist/maybe_send_capacity_warning. i18n fr/en (28 msgids). 16 Tests.
+- [x] **SEO LIVE** (`27ff612`+`ac43176`): `/robots.txt`+`/sitemap.xml` (`routes_seo.py`, Blueprint `public_seo_bp`),
+      Meta/OG/canonical-Blocks in base.html, SportsEvent-JSON-LD auf `/events/<id>`. `_scheme='https'` in SEO-URLs.
+- [x] **ProxyFix global LIVE** (`d0c1d4e`, `app/__init__.py`): löst http-hinter-Reverse-Proxy → alle `_external`-URLs
+      (QR-Mail-Links, Newsletter-Confirm) jetzt https. HostPoint SETZT X-Forwarded-Proto (empirisch bestätigt).
+- [ ] 🔶 **Google Search Console einrichten (nur Chris):** Property `portal.z-b.tech` + Sitemap `https://portal.z-b.tech/sitemap.xml`
+      submitten. Das ist der Schritt, der tatsächlich in den Google-Index bringt. Ggf. Anleitung von Claude anfordern.
+- [ ] Optional/Phase 3 Warteliste: Reminder-Mail vor Zahlungsfrist, optionaler Auto-Storno bei Nicht-Zahlung, CSV-Export der Warteliste.
+- [ ] Optional: dedizierte Marketing-Startseite (aktuell ist `/` login-gated Dashboard, SEO-Landing = `/events`) — Scope mit Chris klären.
+- [ ] Info AgilityEvents (Peer): Richter stehen BEREITS in `/club/api/events/<id>/live.json` (`judge_ais_id`/`judge_name` pro run-Block) — keine Portal-Änderung nötig.
+
+
+## Session 2026-12-29 (Teil 2) — Gemischte Open-Läufe (Zeitplan + Software) + Warteliste-Einstellung
+Details Memory: `project_open_best_of_day_sunday`, `reference_mixed_open_run_export_import_gap`, `project_registration_waitlist_overbooking`.
+- [x] **Gemischt-Achsen (Kat/Klasse unabhängig NULL) + `EventRun.label_suffix` LIVE** (`cb00181`, Migr. `runsuffix01`):
+      „— Alle Kategorien (gemischt) —" + Checkbox „Klassen gemischt" → Open Best of Day pro Kategorie; Ein-Klick-Button L/I/M/S.
+- [x] **Button generisch** (`3eadef3`): freier Zusatz (z.B. „Januarloch") statt fix „Best of Day".
+- [x] **Gemischte Läufe im Zeitplan einplanbar** (`3aeea36`): `unscheduled_runs` zeigt sie, `schedule_block_add` NULL-sicher,
+      Teilnehmer summiert über NULL-Achse, gemischte Blöcke ohne Einzel-Lauf-Link → Richter am Block.
+- [x] **Portal-Export für Software** (`ea3a8e3`): `EventRun.schedule_display_name` = Format **„<Zusatz> Open <Kategorie> alle Klassen"**
+      (Zusatz ohne Klammern); runs.json bekommt `label_suffix`+`display_name`, schedule.json Run-Blöcke bekommen `title`.
+- [x] **Warteliste-EINSTELLUNG LIVE** (`5bc4a9b`, Migr. `waitlist01`): `ConfirmationPolicy.AFTER_DEADLINE` + `RegistrationStatus.WAITLIST`
+      (3 MySQL-ENUM-Spalten erweitert), wählbar Veranstalter-Default + pro Event; `Event.defers_payment_until_deadline`;
+      bei AFTER_DEADLINE **kein QR** in der Eingangsbestätigung. 435 Tests grün.
+- [ ] 🔶 **AgilitySoftware: Open-Läufe-Import — EXE-Rebuild + Freigabe durch Chris offen.** Code im Working-Tree umgesetzt
+      (`routes_events.py`: `_apply_eventexport_open_runs` + `_open_run_display_name`; Run-Block übernimmt exportierten `title`),
+      10/10 eigene `tests_pure`-Tests grün, **NICHT committet/gebaut**. ⚠️ AgilitySoftware-Working-Tree hat viel fremde WIP +
+      1 vorbestehenden UNRELATED Testfehler (`test_fr_formulaire::test_collect_row_blanks_sentinel_penalty_on_dis`).
+      Nach Freigabe: Build aus `installer\AgilitySoftware.spec` + Smoke-Test Paket-Import mit Januarloch-Open.
+- [ ] 🔶 **Warteliste Teil 2 (aktive Mechanik) — braucht 5 Design-Entscheidungen von Chris** (Soft-Limit vs. Hard-Stop,
+      Auswahl manuell/First-come, Nachrücken, Zahlungsfrist, Ebene). Überbuchung→WAITLIST automatisch, Auswahl-UI nach
+      Anmeldeschluss, Zahlungsmail bei Zuteilung, Absage-/Nachrück-Logik. Sinnvoll gekoppelt an 403-Gate-Öffnung.
+
+## Session 2026-12-28/29 — QR-Fix + Mehrfach-Anmeldung + Sammel-Mail + i18n
+Details Memory: `project_qr_payment_in_confirmation_mail`, `project_portal_registration_invoicing_requirements_20261102`.
+- [x] **QR-Scan-Bug GELÖST** (`2291e13`), von Chris mit PostFinance abgenommen (IBAN+Betrag+Zweck gelesen).
+      ROOT CAUSE: SPC-Payload nutzte **kombinierte Adresse Typ „K"** — SIX abgeschafft 21.11.2025,
+      PostFinance verarbeitet K nur bis 21.11.2026 → nach Stichtag liest die App die Rohdaten (OpenCV OK),
+      lehnt aber die Spec-Validierung ab (Anzeige „2.1192"). Fix: **strukturierte Adresse Typ „S"**.
+      **Merksatz: Swiss-QR immer Typ S; QR-IBAN (IID 30000–31999) ⇒ QRR, normale IBAN ⇒ NON.**
+- [x] **Prod-Testdaten gelöscht** (Club ZZTESTQR, Organiser 512, Event 61, Reg 3369, Dog 1269) —
+      Person `christiani93@gmail.com` (id 1148) BEHALTEN (echtes Konto).
+- [x] **Mehrfach-Hunde-Anmeldung LIVE** (`005bb77`): `event_view` zeigt eine Hunde-Tabelle, pro Hund
+      Checkbox+Klasse+Läufer-Dropdown+Läufigkeit → ein Vorgang = mehrere Registrations. Läufer je Hund
+      vorbelegt = Besitzer (DogOwner). **Löst Mauroux** (Familie teilt 1 Konto). Legacy-Einzel-POST gültig.
+- [x] **Sammel-Bestätigungsmail + Gesamt-QR LIVE** (`eeb59bf`): Batch gruppiert nach Empfänger-E-Mail →
+      1 Mail mit 1 Gesamt-QR (Summe) statt n. Route `/pay/qr/batch/<token>.png`,
+      `registration_confirmation_batch.html`.
+- [x] **i18n fr/en** der neuen Anmelde-UI (16 msgids, fuzzy-frei; KEIN `pybabel update`).
+- [ ] 🔶 **403-Gate öffnen = nächster grosser Schritt:** `event_view` in `app/blueprints/club/routes.py`
+      (`if not current_user.is_superadmin and not event.is_test: abort(403)`) für echten Self-Service bei
+      veröffentlichten Turnieren. Zieht Zahlung/Lizenzcheck/Bestätigungs-Policies nach sich. (ersetzt den
+      alten Block „Self-Service-Anmeldung testen" unten.)
+- [ ] Optional: Lizenzcheck-Mail künftig konkreten Läufer+Hund benennen (Mauroux-Mehrdeutigkeit); in der
+      Anmelde-UI + Sammel-Mail ist der HF je Hund bereits sichtbar.
+
+## Session 2026-12-27 (Teil 4) — i18n + Admin-Panel + Brevo-Sync + Crash-Sweep
+- [x] **Club-Mismatch-Mail dreisprachig DE/FR/EN** (`48c205a`) analog Klassenwechsel-Mail.
+- [x] **Admin-Panel Club-Mismatch** (`25b450b`/`83d4fa5`): `/admin/club-mismatch` (ADMIN_KEY-geschützt),
+      Liste offener `club_mismatch_acknowledged=False`, Acknowledge-Button (POST `/resolve` via X-Admin-Key),
+      Recheck-Button → `club.event_lizenzcheck`. Neue Datei `app/blueprints/admin/routes_club_mismatch.py`.
+- [x] **test_mode-Checkbox entfernt** (`41d4765`): `test_mode=False` hardcodiert, Idempotenz-Keys immer aktiv.
+- [x] **Brevo Namens-Sync (AdminPortal `7881dd8`)**: nach `/api/mail/send` → `brevo.upsert_contact()`
+      (FIRSTNAME/LASTNAME aus `to_name.split`, list_id=4). Fehler blockieren Mailversand nicht.
+- [x] **Crash-Sweep**: 62 AgilityPortal-Crashes (Alembic-Graph-Problem, ImportError FlaskLoginUser +
+      fehlende Spalte `club_mismatch_acknowledged`) als resolved markiert. Token-Zugriff dokumentiert
+      (Memory `reference_crash_api_access`). **Regel: nur markieren wenn abgearbeitet.**
+- [~] **QR-Zahlcode in Bestätigungsmail** → siehe Session 2026-12-28 unten (implementiert+deployed,
+      Scan-Bug offen). Memory `project_qr_payment_in_confirmation_mail`.
+
+## Session 2026-12-28 — Swiss-QR-Zahlcode + Testsuite grün
+Details Memory: `project_qr_payment_in_confirmation_mail`, `reference_agilityportal_deploy`.
+- [x] **Swiss-QR-Zahlcode Phase 1 IMPLEMENTIERT + DEPLOYED** (`c8034c5`/`2592646`/`42ada64`, Migr. `qrpay01`
+      = merged zugleich Heads `clubmismatch01`+`reg_confirm_01`). Organiser-Bankfelder (iban/creditor_*) +
+      `has_payment_qr`, `swiss_qr.py` (SPC v0200, Adresse „K", Ref NON, qrcode+Pillow), `payment_qr.py` +
+      öffentliche Route `/pay/qr/<token>.png` (itsdangerous-signiert; gehostetes PNG, da Gmail kein Data-URI/
+      SVG rendert), dreisprachiger Bank-/QR-Block in `registration_confirmation.html`, `qrcode==7.4.2` in
+      requirements. Payload byte-identisch mit Referenz-Lib `qrbill` verifiziert.
+- [x] 🟢 **QR-Scan-Bug GELÖST (28.12.)** — war Adresstyp „K" (seit 21.11.2026 von PostFinance nicht mehr
+      verarbeitet) → Fix Typ „S" (`2291e13`), von Chris mit PostFinance abgenommen. Siehe Block oben.
+- [x] **Prod-Testdaten gelöscht (28.12.)** — Club ZZTESTQR / Organiser 512 / Event 61 / Reg 3369 / Dog 1269.
+- [x] **Testsuite grün: 418 passed / 0 failed** (`2592646`). 10× 403 waren falscher Admin-Key im conftest
+      (`test-admin-key-123` → `dev-admin-key` angeglichen), 5× lizenzcheck entpackten 3 statt 4 Werte. Alte
+      „13-Fehler"-Baseline obsolet.
+- [x] **Zeitplanversand-Testmail** erfolgreich an christiani93@gmail.com (Proxy→Brevo, `provider=proxy`).
+
+
 ## Session 2026-12-27 — Crash-Incident-Fix + SAO-Modul
 Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `reference_sao_reglement`,
 `feedback_check_crashes_after_deploy`.
@@ -52,9 +161,9 @@ Details Memory: `reference_alembic_graph_corruption_and_stale_migrations`, `refe
 - [x] **test_mode entfernt** (`41d4765`): Test-Modus-Checkbox aus Formular entfernt, `test_mode=False` hardcodiert. Idempotenz-Keys immer aktiv.
 - [x] **Club-Mismatch + Klassenwechsel-Mails i18n DE/FR/EN** (`48c205a`): Beide Mails jetzt dreisprachig (Vorbild: `registration_confirmation.html`).
 - [x] **Club-Mismatch Admin-Panel + Recheck** (`25b450b`/`83d4fa5`): Route `/admin/club-mismatch` mit Acknowledge-Button + Recheck-Button (zur Lizenzcheck-Seite).
-- [ ] **Mauroux-Problem: eine E-Mail für mehrere Handler** (`reference_mauroux_problem_multiple_handlers_same_email`):
-      Mehrere Handler unter gleicher E-Mail → Lizenzcheck-Mails können mehrdeutig sein. Status: **Monitoring**,
-      erst reagieren wenn echtes TKAMO-Error (Mail mit Klassenwechsel/Club-Mismatch und mehrere betroffene Handler).
+- [x] **Mauroux-Problem GELÖST (28.12.)** — ein Konto kann mehrere Läufer führen (`people.account_user_id`,
+      „Meine Läufer"), und die neue Mehrfach-Hunde-Anmeldung legt jeden Hund beim richtigen Besitzer-Läufer an;
+      die Sammel-Mail listet den HF je Hund. Restoffen nur: Lizenzcheck-Mail-Wortlaut (optional, s. Block oben).
 - [ ] **Veranstalter-Management im AdminPortal** prüfen/vervollständigen (Anlegen/Bearbeiten/Club-
       Zuordnung). Aktuell nicht dringend (nur SwissDogarena/Aarental). Memory `reference_organiser_management`.
 - [ ] Self-Service-Anmeldung für normale Konten öffnen (heute superadmin-only bei echten Turnieren,
