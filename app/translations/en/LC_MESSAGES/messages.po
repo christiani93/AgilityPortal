@@ -3524,9 +3524,11 @@ msgstr "all cl."
 msgid "Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)"
 msgstr "Allocation & payment after the registration deadline (waitlist)"
 
+#, python-format
 msgid "%(n)d Startplätze nach First-come zugeteilt."
 msgstr "%(n)d start places allocated first-come."
 
+#, python-format
 msgid "%(n)d Startplätze per Los zugeteilt."
 msgstr "%(n)d start places allocated by lottery."
 
@@ -3536,6 +3538,7 @@ msgstr "85% warning sent on"
 msgid "Angemeldet"
 msgstr "Registered"
 
+#, python-format
 msgid "Anmeldung abgelehnt: %(dog)s"
 msgstr "Registration rejected: %(dog)s"
 
@@ -3572,6 +3575,7 @@ msgstr "No pending registrations."
 msgid "Los-Verfahren"
 msgstr "Lottery"
 
+#, python-format
 msgid "Nachgerückt: %(dog)s"
 msgstr "Promoted: %(dog)s"
 
@@ -3581,6 +3585,7 @@ msgstr "No confirmed start places yet."
 msgid "Nächsten nachrücken"
 msgstr "Promote next"
 
+#, python-format
 msgid "Startplatz zugeteilt: %(dog)s"
 msgstr "Start place allocated: %(dog)s"
 
@@ -3607,6 +3612,29 @@ msgstr "Back to event"
 
 msgid "Zuteilen"
 msgstr "Allocate"
+
+#, python-format
+msgid "Veranstalter «%(name)s»"
+msgstr "Organiser “%(name)s”"
+
+#, python-format
+msgid "Veranstaltungsort «%(name)s»"
+msgstr "Venue “%(name)s”"
+
+msgid "abonniert"
+msgstr "subscribed"
+
+msgid "Freiwillig. Beim ersten Mal erhältst du eine Bestätigungsmail — erst nach dem Klick darin bist du für den Newsletter eingetragen."
+msgstr "Optional. The first time you'll receive a confirmation e-mail — you're only signed up for the newsletter after clicking the link in it."
+
+msgid "Meine Newsletter-Abos"
+msgstr "My newsletter subscriptions"
+
+msgid "Häkchen entfernen und speichern = von diesem Newsletter abmelden."
+msgstr "Uncheck and save to unsubscribe from this newsletter."
+
+msgid "Du hast aktuell keine Newsletter abonniert. Beim Anmelden zu einem Turnier kannst du den Newsletter des Veranstalters abonnieren."
+msgstr "You currently have no newsletter subscriptions. When registering for an event you can subscribe to the organiser's newsletter."
 
 # base.html
 #~ msgid "Vereinsportal"

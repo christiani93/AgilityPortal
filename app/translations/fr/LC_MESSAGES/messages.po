@@ -3523,9 +3523,11 @@ msgstr "toutes cl."
 msgid "Zuteilung & Zahlung nach Anmeldeschluss (Warteliste)"
 msgstr "Attribution et paiement après la clôture des inscriptions (liste d'attente)"
 
+#, python-format
 msgid "%(n)d Startplätze nach First-come zugeteilt."
 msgstr "%(n)d places attribuées selon l'ordre d'inscription."
 
+#, python-format
 msgid "%(n)d Startplätze per Los zugeteilt."
 msgstr "%(n)d places attribuées par tirage au sort."
 
@@ -3535,6 +3537,7 @@ msgstr "Alerte 85% envoyée le"
 msgid "Angemeldet"
 msgstr "Inscrit le"
 
+#, python-format
 msgid "Anmeldung abgelehnt: %(dog)s"
 msgstr "Inscription refusée : %(dog)s"
 
@@ -3571,6 +3574,7 @@ msgstr "Aucune inscription en attente."
 msgid "Los-Verfahren"
 msgstr "Tirage au sort"
 
+#, python-format
 msgid "Nachgerückt: %(dog)s"
 msgstr "Promu : %(dog)s"
 
@@ -3580,6 +3584,7 @@ msgstr "Aucune place confirmée pour l'instant."
 msgid "Nächsten nachrücken"
 msgstr "Promouvoir le suivant"
 
+#, python-format
 msgid "Startplatz zugeteilt: %(dog)s"
 msgstr "Place attribuée : %(dog)s"
 
@@ -3606,6 +3611,29 @@ msgstr "Retour au concours"
 
 msgid "Zuteilen"
 msgstr "Attribuer"
+
+#, python-format
+msgid "Veranstalter «%(name)s»"
+msgstr "Organisateur « %(name)s »"
+
+#, python-format
+msgid "Veranstaltungsort «%(name)s»"
+msgstr "Lieu « %(name)s »"
+
+msgid "abonniert"
+msgstr "abonné"
+
+msgid "Freiwillig. Beim ersten Mal erhältst du eine Bestätigungsmail — erst nach dem Klick darin bist du für den Newsletter eingetragen."
+msgstr "Facultatif. La première fois, tu reçois un e-mail de confirmation — tu n'es inscrit à la newsletter qu'après avoir cliqué sur le lien qu'il contient."
+
+msgid "Meine Newsletter-Abos"
+msgstr "Mes abonnements à la newsletter"
+
+msgid "Häkchen entfernen und speichern = von diesem Newsletter abmelden."
+msgstr "Décocher la case et enregistrer = se désabonner de cette newsletter."
+
+msgid "Du hast aktuell keine Newsletter abonniert. Beim Anmelden zu einem Turnier kannst du den Newsletter des Veranstalters abonnieren."
+msgstr "Tu n'as actuellement aucun abonnement à la newsletter. Lors de l'inscription à un concours, tu peux t'abonner à la newsletter de l'organisateur."
 
 # base.html
 #~ msgid "Vereinsportal"
