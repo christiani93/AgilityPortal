@@ -18,9 +18,9 @@
 
 {# Status-Badge #}
 <div class="mb-3">
-  {% if event.status == 'open' and not deadline_passed %}
+  {% if registration_open %}
     <span class="badge bg-success fs-6">● {{ _('Anmeldungen offen') }}</span>
-  {% elif event.status == 'open' and deadline_passed %}
+  {% elif event.status == 'open' %}
     <span class="badge bg-warning text-dark fs-6">● {{ _('Nennschluss abgelaufen') }}</span>
   {% elif event.status == 'closed' %}
     <span class="badge bg-secondary fs-6">● {{ _('Anmeldungen geschlossen') }}</span>
@@ -293,7 +293,7 @@
       {% endif %}
     </div>
   </div>
-{% elif event.status == 'open' and not deadline_passed %}
+{% elif registration_open %}
   <div class="card mb-4" style="max-width:520px;">
     <div class="card-header">{{ _('Für dieses Turnier anmelden') }}</div>
     <div class="card-body">

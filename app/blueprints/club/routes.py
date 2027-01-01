@@ -2222,6 +2222,32 @@ def registration_toggle_in_season(reg_id):
 _CATEGORY_CODE_MAP = {"L": "Large", "I": "Intermediate", "M": "Medium", "S": "Small"}
 
 
+def _registration_is_open(event):
+    """True wenn sich Teilnehmer aktuell SELBST für dieses Turnier anmelden dürfen.
+
+    Gilt nur für die Teilnehmer-Selbstanmeldung (event_view). Der Veranstalter
+    kann über das Admin-Formular weiterhin jederzeit manuell nachtragen — dieser
+    Helper wird dort bewusst NICHT angewandt.
+
+    Geschlossen wird bei: Status != "open", externer Anmeldung, ausserhalb des
+    Anmeldefensters (registration_open_at/close_at) und — als Hardcode-
+    Sicherheitsnetz — ab dem Kalendertag des Turniers (starts_at). Letzteres
+    greift auch, wenn kein Nennschluss gesetzt ist (z.B. Altdaten wie Event 18).
+    Zeitvergleich naiv gegen utcnow() wie im übrigen Code; die Event-Tag-Grenze
+    vergleicht Datums-genau, daher am Tagesrand um den CH-UTC-Offset tolerant.
+    """
+    if event.status != "open" or event.registration_external:
+        return False
+    now = datetime.utcnow()
+    if event.registration_open_at and now < event.registration_open_at:
+        return False
+    if event.registration_close_at and now > event.registration_close_at:
+        return False
+    if event.starts_at and now.date() >= event.starts_at.date():
+        return False
+    return True
+
+
 @club_bp.get("/events/<int:event_id>/view")
 @club_bp.post("/events/<int:event_id>/view")
 @login_required
@@ -2229,11 +2255,11 @@ def event_view(event_id):
     event = db.session.get(Event, event_id)
     if not event or event.status not in ("open", "closed", "cancelled"):
         abort(404)
-    # Teilnehmeransicht für echte Turniere nur für Superadmin (Self-Service-
-    # Anmeldung noch im Aufbau); Testveranstaltungen sind für jeden eingeloggten
-    # Teilnehmer offen, damit die Anmeldung ohne Veröffentlichung testbar ist.
-    if not current_user.is_superadmin and not event.is_test:
-        abort(403)
+    # Teilnehmer-Self-Service ist live: jeder eingeloggte Handler darf
+    # veröffentlichte (Nicht-Test-)Turniere sehen und sich anmelden, solange die
+    # Anmeldung offen ist (_registration_is_open steuert das unten + im Template).
+    # Test-Events bleiben ebenfalls für alle Eingeloggten sichtbar, damit die
+    # Anmeldung ohne Veröffentlichung testbar ist.
     form = EventRegistrationForm()
     dogs = current_user.dogs if current_user.person else []
     # Läufer des Kontos (eigene Person zuerst) + Standard-Läufer je Hund = dessen
@@ -2270,6 +2296,7 @@ def event_view(event_id):
     deadline_passed = (
         event.registration_close_at and event.registration_close_at < datetime.utcnow()
     )
+    registration_open = _registration_is_open(event)
 
     # Zeitplan für Teilnehmer-Ansicht
     from .schedule_utils import (compute_detailed_segments, parse_ring_start_times,
@@ -2304,7 +2331,7 @@ def event_view(event_id):
         if event.registration_external:
             flash(_("Die Anmeldung für dieses Turnier läuft über ein externes Portal."), "danger")
             return redirect(url_for("club.event_view", event_id=event_id))
-        if event.status != "open" or deadline_passed:
+        if not registration_open:
             flash(_("Anmeldungen sind nicht mehr offen."), "danger")
             return redirect(url_for("club.event_view", event_id=event_id))
         if not current_user.person:
@@ -2498,6 +2525,7 @@ def event_view(event_id):
     return render_template("club/event_view.html", event=event, form=form,
                            dogs=dogs, dogs_data=dogs_data, my_registrations=my_registrations,
                            deadline_passed=deadline_passed,
+                           registration_open=registration_open,
                            multi_handler=len(handlers) > 1,
                            handler_choices=handler_choices,
                            dog_handler_default=dog_handler_default,

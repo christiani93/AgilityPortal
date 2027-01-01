@@ -6,6 +6,8 @@ Tests für:
   - Testkopie eines Turniers (event_duplicate_as_test).
   - Öffentliche Infokarte zeigt Wettbewerbe.
 """
+from datetime import datetime, timedelta
+
 from app.extensions import db
 from app import models as M
 
@@ -165,6 +167,89 @@ def test_registration_requires_wko_confirmation(app):
             "dog_id": str(did), "class_level": "1",
         })
         assert resp.status_code == 200
+        assert M.Registration.query.filter_by(event_id=eid).count() == 0
+
+
+# ── Self-Service live: Gate offen + Anmeldefenster-Härtung ───────────────────
+
+def _seed_handler_with_dog(category="L", class_level=1):
+    """Regulärer (nicht-superadmin) Handler mit Hund — für Gate-/Fenster-Tests."""
+    user = M.User(email="handler@test.ch", role="handler")
+    person = M.Person(first_name="Hanna", last_name="Halter")
+    db.session.add_all([user, person])
+    db.session.flush()
+    user.person_id = person.id
+    dog = M.Dog(name="Fido", license_no="888001", license_kind=M.LicenseKind.CH,
+                category=category, class_level=class_level)
+    db.session.add(dog)
+    db.session.flush()
+    db.session.add(M.DogOwner(dog_id=dog.id, person_id=person.id,
+                              role=M.DogOwnerRole.OWNER))
+    db.session.commit()
+    return user, person, dog
+
+
+def test_handler_can_view_real_event(app):
+    """Gate offen: ein regulärer Handler darf ein echtes (Nicht-Test-)Turnier
+    sehen — früher 403 nur für Superadmin."""
+    with app.app_context():
+        user, person, dog = _seed_handler_with_dog()
+        ev = M.Event(name="Echtes Turnier", status="open", is_test=False,
+                     is_published=True,
+                     starts_at=datetime.utcnow() + timedelta(days=30))
+        db.session.add(ev)
+        db.session.commit()
+        eid, uid = ev.id, user.id
+
+        client = app.test_client()
+        _login(client, uid)
+        assert client.get(f"/club/events/{eid}/view").status_code == 200
+
+
+def test_registration_blocked_from_event_day(app):
+    """Hardcode: ab dem Kalendertag des Turniers keine Selbstanmeldung mehr."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        user, person, dog = _seed_handler_with_dog()
+        ev = M.Event(name="Heute", status="open", is_test=False,
+                     starts_at=datetime.utcnow())  # Event-Tag = heute
+        db.session.add(ev)
+        db.session.flush()
+        db.session.add(M.EventRun(event_id=ev.id, run_type="agility",
+                                  category="L", class_level=1))
+        db.session.commit()
+        eid, did, uid = ev.id, dog.id, user.id
+
+        client = app.test_client()
+        _login(client, uid)
+        resp = client.post(f"/club/events/{eid}/view", data={
+            "dog_id": str(did), "class_level": "1", "wko_accepted": "y",
+        })
+        assert resp.status_code == 302
+        assert M.Registration.query.filter_by(event_id=eid).count() == 0
+
+
+def test_registration_blocked_before_open(app):
+    """Zu früh: Anmeldung vor registration_open_at wird abgewiesen."""
+    with app.app_context():
+        app.config["WTF_CSRF_ENABLED"] = False
+        user, person, dog = _seed_handler_with_dog()
+        ev = M.Event(name="Noch zu", status="open", is_test=False,
+                     starts_at=datetime.utcnow() + timedelta(days=30),
+                     registration_open_at=datetime.utcnow() + timedelta(days=1))
+        db.session.add(ev)
+        db.session.flush()
+        db.session.add(M.EventRun(event_id=ev.id, run_type="agility",
+                                  category="L", class_level=1))
+        db.session.commit()
+        eid, did, uid = ev.id, dog.id, user.id
+
+        client = app.test_client()
+        _login(client, uid)
+        resp = client.post(f"/club/events/{eid}/view", data={
+            "dog_id": str(did), "class_level": "1", "wko_accepted": "y",
+        })
+        assert resp.status_code == 302
         assert M.Registration.query.filter_by(event_id=eid).count() == 0
 
 
