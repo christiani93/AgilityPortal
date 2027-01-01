@@ -94,13 +94,24 @@
 
       <hr>
       <div class="mb-3">
+        <label class="form-label mb-1">{{ _('Meine Newsletter-Abos') }}</label>
+        {% if newsletter_subs %}
+        {% for s in newsletter_subs %}
         <div class="form-check">
-          {{ form.newsletter(class="form-check-input") }}
-          {{ form.newsletter.label(class="form-check-label") }}
+          <input class="form-check-input" type="checkbox" name="nl_sub_{{ s.id }}" id="nl_sub_{{ s.id }}" value="1" checked>
+          <label class="form-check-label" for="nl_sub_{{ s.id }}">
+            {% if s.type == 'organiser' %}{{ _('Veranstalter «%(name)s»', name=s.label) }}{% else %}{{ _('Veranstaltungsort «%(name)s»', name=s.label) }}{% endif %}
+          </label>
         </div>
+        {% endfor %}
         <div class="form-text">
-          {{ _('Freiwillig. Beim Aktivieren senden wir eine Bestätigungsmail (Double-Opt-in); erst nach dem Klick darin bist du angemeldet. Häkchen entfernen = abmelden.') }}
+          {{ _('Häkchen entfernen und speichern = von diesem Newsletter abmelden.') }}
         </div>
+        {% else %}
+        <div class="form-text">
+          {{ _('Du hast aktuell keine Newsletter abonniert. Beim Anmelden zu einem Turnier kannst du den Newsletter des Veranstalters abonnieren.') }}
+        </div>
+        {% endif %}
       </div>
 
       {{ form.submit(class="btn btn-primary") }}

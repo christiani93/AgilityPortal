@@ -341,6 +341,40 @@ class Person(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     owners = db.relationship("DogOwner", back_populates="person")
+    newsletter_subscriptions = db.relationship(
+        "NewsletterSubscription", back_populates="person",
+        cascade="all, delete-orphan")
+
+
+class NewsletterSubscription(db.Model):
+    """Ein themenbezogenes Newsletter-Abo einer Person.
+
+    Ersetzt den früheren einzelnen globalen ``newsletter_consent``-Schalter durch
+    feingranulare Abos. ``topic_type`` ist bewusst generisch erweiterbar:
+      - ``"organiser"`` → ``topic_ref`` = Organiser-ID (als String)
+      - ``"location"``  → ``topic_ref`` = Veranstaltungsort (Freitext)
+    Weitere Dimensionen später ohne Migration möglich.
+
+    Die E-Mail-Einwilligung selbst (Double-Opt-in) bleibt personenweit in
+    ``Person.newsletter_consent`` / ``newsletter_doi_confirmed`` — ein bestätigtes
+    Konto muss pro neuem Abo nicht erneut bestätigen. ``newsletter_consent`` wird
+    vom Service gepflegt = "hat mindestens ein Abo". Der AdminPortal-Brevo-Sync
+    liest die Abos und setzt daraus Kontakt-Attribute (ORGANISERS/LOCATIONS).
+    """
+    __tablename__ = "newsletter_subscriptions"
+    __table_args__ = (
+        db.UniqueConstraint("person_id", "topic_type", "topic_ref",
+                            name="uq_newsletter_sub_person_topic"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    person_id = db.Column(db.Integer, db.ForeignKey("people.id"),
+                          nullable=False, index=True)
+    topic_type = db.Column(db.String(20), nullable=False)   # organiser | location
+    topic_ref = db.Column(db.String(200), nullable=False)   # organiser_id / Ort
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    person = db.relationship("Person", back_populates="newsletter_subscriptions")
 
 
 class Dog(db.Model):

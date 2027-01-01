@@ -388,14 +388,30 @@
           <div class="text-danger small">{{ form.wko_accepted.errors[0] }}</div>
           {% endif %}
         </div>
-        {# Newsletter-Opt-in: separat, NICHT vorangekreuzt (UWG/revDSG). #}
+        {# Newsletter-Abos (pro Veranstalter / Ort): separat, NICHT vorangekreuzt
+           (UWG/revDSG). Bereits abonnierte Themen als Hinweis statt Checkbox. #}
+        {% if newsletter_topics %}
         <div class="mb-3">
+          <label class="form-label mb-1">{{ _('Newsletter abonnieren') }}</label>
+          {% for t in newsletter_topics %}
           <div class="form-check">
-            {{ form.newsletter(class="form-check-input") }}
-            {{ form.newsletter.label(class="form-check-label") }}
+            {% if t.subscribed %}
+            <input class="form-check-input" type="checkbox" checked disabled>
+            <label class="form-check-label text-muted">
+              {% if t.type == 'organiser' %}{{ _('Veranstalter «%(name)s»', name=t.label) }}{% else %}{{ _('Veranstaltungsort «%(name)s»', name=t.label) }}{% endif %}
+              <span class="badge bg-success ms-1">{{ _('abonniert') }}</span>
+            </label>
+            {% else %}
+            <input class="form-check-input" type="checkbox" name="{{ t.key }}" id="{{ t.key }}" value="1">
+            <label class="form-check-label" for="{{ t.key }}">
+              {% if t.type == 'organiser' %}{{ _('Veranstalter «%(name)s»', name=t.label) }}{% else %}{{ _('Veranstaltungsort «%(name)s»', name=t.label) }}{% endif %}
+            </label>
+            {% endif %}
           </div>
-          <div class="form-text">{{ _('Freiwillig. Du erhältst eine Bestätigungsmail; erst nach dem Klick darin bist du angemeldet.') }}</div>
+          {% endfor %}
+          <div class="form-text">{{ _('Freiwillig. Beim ersten Mal erhältst du eine Bestätigungsmail — erst nach dem Klick darin bist du für den Newsletter eingetragen.') }}</div>
         </div>
+        {% endif %}
         {{ form.submit(class="btn btn-success") }}
       </form>
       {% else %}

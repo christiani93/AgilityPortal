@@ -1644,7 +1644,6 @@ def profile_edit():
         form.postal_code.data = current_user.person.postal_code
         form.city.data = current_user.person.city
         form.nationality.data = current_user.person.nationality or ""
-        form.newsletter.data = current_user.person.newsletter_consent
     if form.validate_on_submit():
         current_user.first_name = form.first_name.data.strip()
         current_user.last_name = form.last_name.data.strip()
@@ -1659,31 +1658,17 @@ def profile_edit():
         current_user.person.postal_code = form.postal_code.data.strip() if form.postal_code.data else None
         current_user.person.city = form.city.data.strip() if form.city.data else None
         current_user.person.nationality = form.nationality.data or None
-        # Newsletter: Checkbox an → Opt-in (+DOI-Mail), Checkbox aus → Opt-out.
-        # Bereits vollständig Abonnierte lösen keine neue DOI-Mail aus (opt_in gibt
-        # dann False zurück).
-        _nl_send = False
-        if form.newsletter.data and not current_user.person.newsletter_consent:
-            from app.services.newsletter import opt_in
-            _nl_send = opt_in(current_user.person)
-        elif not form.newsletter.data and current_user.person.newsletter_consent:
-            from app.services.newsletter import opt_out
-            opt_out(current_user.person)
+        # Newsletter-Abos: Profil verwaltet bestehende Abos (Abmelden durch
+        # Abwählen). Neue Abos entstehen kontextbezogen bei der Event-Anmeldung.
+        from app.services.newsletter import active_subscriptions, unsubscribe_by_id
+        for sub in active_subscriptions(current_user.person):
+            if not request.form.get(f"nl_sub_{sub.id}"):
+                unsubscribe_by_id(current_user.person, sub.id)
         db.session.commit()
-        if _nl_send:
-            from app.services.newsletter import make_doi_token
-            from app.services.email_service import send_newsletter_doi
-            try:
-                send_newsletter_doi(
-                    current_user.person,
-                    url_for("newsletter.confirm",
-                            token=make_doi_token(current_user.person.id), _external=True),
-                )
-            except Exception as _nl_exc:
-                current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
         flash(_("Angaben gespeichert."), "success")
         return redirect(url_for("club.profile_edit"))
-    return render_template("club/profile_edit.html", form=form)
+    return render_template("club/profile_edit.html", form=form,
+                           newsletter_subs=_newsletter_sub_display(current_user.person))
 
 
 # ---------------------------------------------------------------------------
@@ -2248,6 +2233,37 @@ def _registration_is_open(event):
     return True
 
 
+def _event_newsletter_topics(event):
+    """Newsletter-Abos, die bei der Anmeldung zu diesem Event angeboten werden:
+    der Veranstalter des Turniers und (sofern gesetzt) der Veranstaltungsort.
+    Erweiterbar um weitere Dimensionen (topic_type)."""
+    topics = []
+    if event.organiser:
+        topics.append({"key": "nl_organiser", "type": "organiser",
+                       "ref": str(event.organiser.id), "label": event.organiser.name})
+    if event.location:
+        topics.append({"key": "nl_location", "type": "location",
+                       "ref": event.location, "label": event.location})
+    return topics
+
+
+def _newsletter_sub_display(person):
+    """Abos einer Person für die Profilanzeige: {id, type, label} mit aufgelöstem
+    Veranstalter-Namen (topic_ref ist bei organiser die Organiser-ID)."""
+    from app.services.newsletter import active_subscriptions
+    from app.models import Organiser
+    out = []
+    for sub in active_subscriptions(person):
+        if sub.topic_type == "organiser":
+            org = (db.session.get(Organiser, int(sub.topic_ref))
+                   if sub.topic_ref.isdigit() else None)
+            label = org.name if org else f"#{sub.topic_ref}"
+        else:
+            label = sub.topic_ref
+        out.append({"id": sub.id, "type": sub.topic_type, "label": label})
+    return out
+
+
 @club_bp.get("/events/<int:event_id>/view")
 @club_bp.post("/events/<int:event_id>/view")
 @login_required
@@ -2490,21 +2506,30 @@ def event_view(event_id):
                 except Exception as _mail_exc:
                     current_app.logger.warning("Bestätigungsmail fehlgeschlagen: %s", _mail_exc)
 
-        # Newsletter-Opt-in (einmal pro Vorgang): Einwilligung am Konto-Person-
-        # Datensatz setzen + Double-Opt-in-Mail. Uncheck widerruft NICHT.
-        if form.newsletter.data and current_user.person:
-            from app.services.newsletter import opt_in, make_doi_token
-            if opt_in(current_user.person):
+        # Newsletter-Abos (pro Veranstalter / Ort, aus dem Event abgeleitet):
+        # je angekreuztes Thema ein Abo-Datensatz. Die E-Mail-Bestätigung (DOI)
+        # wird nur einmal pro E-Mail verlangt. Uncheck widerruft NICHT.
+        if current_user.person:
+            from app.services.newsletter import subscribe, make_doi_token
+            nl_send = False
+            nl_any = False
+            for topic in _event_newsletter_topics(event):
+                if request.form.get(topic["key"]):
+                    nl_any = True
+                    if subscribe(current_user.person, topic["type"], topic["ref"]):
+                        nl_send = True
+            if nl_any:
                 db.session.commit()
-                try:
-                    from app.services.email_service import send_newsletter_doi
-                    token = make_doi_token(current_user.person.id)
-                    send_newsletter_doi(
-                        current_user.person,
-                        url_for("newsletter.confirm", token=token, _external=True),
-                    )
-                except Exception as _nl_exc:
-                    current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
+                if nl_send:
+                    try:
+                        from app.services.email_service import send_newsletter_doi
+                        token = make_doi_token(current_user.person.id)
+                        send_newsletter_doi(
+                            current_user.person,
+                            url_for("newsletter.confirm", token=token, _external=True),
+                        )
+                    except Exception as _nl_exc:
+                        current_app.logger.warning("Newsletter-DOI-Mail fehlgeschlagen: %s", _nl_exc)
 
         # Rückmeldung (ein Vorgang kann teils erfolgreich / teils übersprungen sein)
         if created:
@@ -2522,10 +2547,21 @@ def event_view(event_id):
         event.runs,
         key=lambda r: (r.run_type, _CATEGORY_SORT.get(r.category, 9), r.class_level or 0)
     )
+    # Newsletter-Abo-Themen für die Anmelde-Card (Veranstalter/Ort des Events).
+    # Bereits abonnierte werden als Hinweis statt Checkbox gezeigt (kein Vorankreuzen).
+    newsletter_topics = _event_newsletter_topics(event)
+    if current_user.person:
+        from app.services.newsletter import is_subscribed
+        for t in newsletter_topics:
+            t["subscribed"] = is_subscribed(current_user.person, t["type"], t["ref"])
+    else:
+        for t in newsletter_topics:
+            t["subscribed"] = False
     return render_template("club/event_view.html", event=event, form=form,
                            dogs=dogs, dogs_data=dogs_data, my_registrations=my_registrations,
                            deadline_passed=deadline_passed,
                            registration_open=registration_open,
+                           newsletter_topics=newsletter_topics,
                            multi_handler=len(handlers) > 1,
                            handler_choices=handler_choices,
                            dog_handler_default=dog_handler_default,

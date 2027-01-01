@@ -200,9 +200,9 @@ class ProfileForm(FlaskForm):
     fr_license_no = StringField(_("N° licence (franz. Läuferlizenz)"), validators=[Optional(), Length(max=50)])
     fr_club = StringField(_("Club (franz. Verein)"), validators=[Optional(), Length(max=120)])
     fr_regionale = StringField(_("Régionale"), validators=[Optional(), Length(max=120)])
-    # Newsletter-Opt-in (nicht vorangekreuzt). An/Aus steuert Opt-in (mit DOI-Mail)
-    # bzw. Opt-out; siehe Route profile_edit.
-    newsletter = BooleanField(_("Newsletter abonnieren"))
+    # Newsletter-Abos werden nicht mehr über ein einzelnes Formularfeld gesteuert,
+    # sondern pro Thema (Veranstalter/Ort) via NewsletterSubscription — im Profil
+    # verwaltet über dynamische nl_sub_<id>-Checkboxen (siehe Route profile_edit).
     submit = SubmitField(_("Speichern"))
 
 
@@ -313,7 +313,6 @@ class EventRegistrationForm(FlaskForm):
         _("Ich akzeptiere die Wettkampfordnung (WKO)"),
         validators=[DataRequired(message=_("Bitte bestätige die Wettkampfordnung (WKO), um dich anzumelden."))],
     )
-    # Newsletter: SEPARATE, bewusst NICHT vorangekreuzte Opt-in-Checkbox
-    # (UWG/revDSG). Double-Opt-in via Bestätigungsmail (siehe Route).
-    newsletter = BooleanField(_("Newsletter abonnieren"))
+    # Newsletter-Abos (pro Veranstalter/Ort) kommen als dynamische Checkboxen
+    # nl_organiser/nl_location aus request.form — kein festes Formularfeld mehr.
     submit = SubmitField(_("Anmelden"))
