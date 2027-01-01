@@ -19,6 +19,7 @@ from .public.routes_seo import public_seo_bp
 from .auth import auth_bp
 from .club import club_bp
 from .newsletter import newsletter_bp
+from .reglemente import reglemente_bp
 
 
 def register_blueprints(app):
@@ -45,3 +46,4 @@ def register_blueprints(app):
     app.register_blueprint(public_cups_bp)
     app.register_blueprint(public_seo_bp)
     app.register_blueprint(newsletter_bp)
+    app.register_blueprint(reglemente_bp)

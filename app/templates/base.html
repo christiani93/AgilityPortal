@@ -100,6 +100,10 @@
          class="{% if request.endpoint == 'club.dashboard' %}active{% endif %}">
         {{ _('Dashboard') }}
       </a>
+      <a href="{{ url_for('reglemente.reglemente_index') }}"
+         class="{% if request.endpoint and request.endpoint.startswith('reglemente.') %}active{% endif %}">
+        📖 {{ _('Reglemente') }}
+      </a>
       {% if current_user.can_manage_club %}
       <div class="nav-section">{{ _('Turniere') }}</div>
       <a href="{{ url_for('club.event_new') }}"

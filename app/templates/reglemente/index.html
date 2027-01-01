@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Reglemente') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">{{ _('Reglemente') }}</h1>
+  {% if status.ok %}
+  <span class="text-muted small">
+    {{ status.document_count }} {{ _('Dokumente') }}
+    {% if status.created_utc %}· {{ _('Stand') }} {{ status.created_utc[:10] }}{% endif %}
+  </span>
+  {% endif %}
+</div>
+
+{% if not status.ok %}
+  <div class="alert alert-warning">{{ status.error }}</div>
+{% else %}
+
+<form method="get" class="mb-4">
+  <div class="input-group">
+    <input type="search" name="q" value="{{ query }}" class="form-control"
+           placeholder="{{ _('Im Reglement-Text suchen (z.B. Standardzeit, Lizenz, Startnummer)…') }}">
+    <button class="btn btn-primary" type="submit">{{ _('Suchen') }}</button>
+    {% if query %}<a class="btn btn-outline-secondary" href="{{ url_for('reglemente.reglemente_index') }}">{{ _('Zurücksetzen') }}</a>{% endif %}
+  </div>
+  <div class="form-text">{{ _('Volltextsuche über alle Reglemente. Mehrere Begriffe = alle müssen in derselben Zeile vorkommen.') }}</div>
+</form>
+
+{% if results is not none %}
+  <h2 class="h5">{{ _('Suchergebnisse') }}
+    <small class="text-muted">· {{ results.total_hits }} {{ _('Treffer in') }} {{ results.doc_count }} {{ _('Dokumenten') }}</small>
+  </h2>
+  {% if not results.documents %}
+    <p class="text-muted">{{ _('Keine Treffer.') }}</p>
+  {% endif %}
+  {% for d in results.documents %}
+    <div class="card mb-2">
+      <div class="card-body py-2">
+        <div class="d-flex justify-content-between">
+          <strong>{{ d.filename }}</strong>
+          <span class="small text-muted">{{ d.hit_count }} {{ _('Treffer') }}{% if d.year %} · {{ d.year }}{% endif %}</span>
+        </div>
+        {% for h in d.hits[:5] %}
+          <div class="small font-monospace text-muted mt-1">
+            {% for c in h.context %}
+              <div>{% if c.match %}<mark>{{ c.text }}</mark>{% else %}{{ c.text }}{% endif %}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+  <hr>
+{% endif %}
+
+<h2 class="h5 mb-3">{{ _('Alle Reglemente') }}</h2>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr>
+        <th>{{ _('Dokument') }}</th>
+        <th>{{ _('Jahr') }}</th>
+        <th>{{ _('Kategorie') }}</th>
+        <th class="text-end">{{ _('PDF') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in documents %}
+      <tr>
+        <td>
+          {{ d.filename }}
+          {% if d.modules %}<br><span class="small text-muted">{{ d.modules|join(', ') }}</span>{% endif %}
+        </td>
+        <td>{{ d.year or '—' }}</td>
+        <td><span class="small text-muted">{{ d.category or '—' }}</span></td>
+        <td class="text-end">
+          {% if d.has_pdf %}
+            <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+               href="{{ url_for('reglemente.reglemente_pdf', filename=d.filename) }}">⬇ {{ _('Download') }}</a>
+          {% elif d.url %}
+            <a class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener"
+               href="{{ d.url }}">{{ _('Quelle ↗') }}</a>
+          {% else %}
+            <span class="text-muted small">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

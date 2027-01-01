@@ -43,6 +43,36 @@ def load_manifest() -> dict | None:
     return _load_manifest_cached(mpath, os.path.getmtime(mpath))
 
 
+def pdf_dir() -> str:
+    """Ordner mit den selbst gehosteten Reglement-PDFs (vom Monitor befüllt)."""
+    return os.path.join(corpus_dir(), "pdf")
+
+
+def list_documents() -> list[dict]:
+    """Alle Reglement-Dokumente fürs Listing/Hosting, sortiert (Jahr absteigend,
+    dann Dateiname). ``has_pdf`` = PDF-Datei liegt lokal im Corpus und ist damit
+    selbst gehostet herunterladbar; sonst bleibt nur der externe ``url``-Link."""
+    man = load_manifest()
+    if man is None:
+        return []
+    pdir = pdf_dir()
+    out = []
+    for d in man.get("documents", []):
+        fn = d.get("filename", "")
+        out.append({
+            "filename": fn,
+            "category": d.get("category"),
+            "year": d.get("year"),
+            "source": d.get("source"),
+            "modules": d.get("affects_modules", []),
+            "url": d.get("url"),
+            "has_pdf": bool(fn) and os.path.exists(os.path.join(pdir, fn)),
+            "last_modified": d.get("http_last_modified"),
+        })
+    out.sort(key=lambda d: (-(d.get("year") or 0), (d.get("filename") or "").lower()))
+    return out
+
+
 def corpus_status() -> dict:
     """Übersicht für die UI: ist der Corpus da, wie viele Dokumente, wann gebaut."""
     cdir = corpus_dir()
