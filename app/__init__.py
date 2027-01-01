@@ -2,7 +2,8 @@ import os
 
 from dotenv import load_dotenv
 from flask import (Flask, redirect, url_for, render_template, session,
-                   request as flask_request, send_from_directory)
+                   request as flask_request, send_from_directory,
+                   has_request_context)
 from flask_login import current_user
 
 from .blueprints import register_blueprints
@@ -125,6 +126,11 @@ def create_app():
     app.config["BABEL_SUPPORTED_LOCALES"] = ["de", "fr", "en"]
 
     def get_locale():
+        # Ausserhalb eines Request-Kontexts (Skripte, Hintergrund-/CLI-Jobs, die
+        # `_()`-Strings berühren) gibt es keine session/request → Default-Locale,
+        # sonst RuntimeError "Working outside of request context".
+        if not has_request_context():
+            return app.config["BABEL_DEFAULT_LOCALE"]
         lang = session.get("lang")
         if lang in ["de", "fr", "en"]:
             return lang
