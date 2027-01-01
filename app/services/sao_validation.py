@@ -15,8 +15,14 @@ from app.services.wm_quali_validation import ValidationIssue
 class SaoValidator:
     """Validierungs-Engine für SAO-Importe (gruppiert nach Kategorie + Altersklasse)."""
 
-    # Nur Resultate ≤ 5.99 Gesamtfehlerpunkte sind gewertet (FCI-Reglement).
-    FAULTS_CUTOFF = 5.99
+    # Fehlerpunkt-Grenze pro Altersklasse — differenziert gemäss SAO-Weisung 2027
+    # Ziff. 10 (Wertung und Punktevergabe): Ü55 zählt Resultate bis 5 Fehlerpunkte,
+    # Ü65 bis 10 Fehlerpunkte (jeweils ohne Überzeit). Ein Ergebnis oberhalb der
+    # für seine Altersklasse gültigen Grenze wird nicht gewertet.
+    FAULTS_CUTOFF_BY_BRACKET = {"UE55": 5.0, "UE65": 10.0}
+    # Fallback für (eigentlich schon via _validate_age_bracket geflaggte) unbekannte
+    # Altersklassen: strengere Ü55-Grenze, damit nichts fälschlich durchrutscht.
+    FAULTS_CUTOFF_DEFAULT = 5.0
 
     # Gültige Werte
     VALID_CATEGORIES = {"S", "M", "I", "L"}
@@ -80,18 +86,21 @@ class SaoValidator:
                 ))
 
     def _validate_fault_cutoff(self, teams: List[Dict]) -> None:
-        """Check: total_points (Fehlerpunkte) ≤ 5.99 FP."""
+        """Check: total_points (Fehlerpunkte) über der altersklassen-spezifischen
+        Grenze (Ü55 ≤ 5, Ü65 ≤ 10 FP; SAO-Weisung 2027 Ziff. 10)."""
         for team in teams:
             total_faults = team.get('total_points', 0)
-            if total_faults and total_faults > self.FAULTS_CUTOFF:
+            bracket = (team.get('age_bracket') or '').strip().upper()
+            cutoff = self.FAULTS_CUTOFF_BY_BRACKET.get(bracket, self.FAULTS_CUTOFF_DEFAULT)
+            if total_faults and total_faults > cutoff:
                 self.issues.append(ValidationIssue(
                     code='FAULT_CUTOFF_EXCEEDED',
                     severity='ERROR',
                     team_license=team.get('team_license'),
                     dog_name=team.get('dog_name'),
                     category=team.get('category'),
-                    message=f"Fehlerpunkte {total_faults} > {self.FAULTS_CUTOFF} FP "
-                            f"(nicht gewertet)",
+                    message=f"Fehlerpunkte {total_faults} > {cutoff} FP "
+                            f"({team.get('age_bracket')}, nicht gewertet)",
                 ))
 
     def _validate_duplicates(self, teams: List[Dict]) -> None:

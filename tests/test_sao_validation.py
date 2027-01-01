@@ -35,6 +35,30 @@ def test_fault_cutoff_exceeded_is_error():
     assert summary['is_valid'] is False
 
 
+def test_ue65_allows_up_to_10_faults():
+    # SAO-Weisung 2027 Ziff. 10: Ü65 zählt Resultate bis 10 FP (Ü55 nur bis 5).
+    # 8 FP in Ü65 ist gültig — vor dem differenzierten Cutoff wurde das fälschlich
+    # als FAULT_CUTOFF_EXCEEDED geflaggt.
+    v = SaoValidator(season=2027)
+    v.validate_teams([_team("L100", "L", "UE65", pts=8.0)])
+    assert v.get_validation_summary()['is_valid'] is True
+
+
+def test_ue65_over_10_faults_is_error():
+    v = SaoValidator(season=2027)
+    v.validate_teams([_team("L100", "L", "UE65", pts=11.0)])
+    assert any(i['code'] == 'FAULT_CUTOFF_EXCEEDED'
+               for i in v.get_validation_summary()['issues'])
+
+
+def test_ue55_over_5_faults_is_error():
+    # Gegenprobe: dieselben 8 FP sind in Ü55 NICHT gewertet (Grenze 5).
+    v = SaoValidator(season=2027)
+    v.validate_teams([_team("L100", "L", "UE55", pts=8.0)])
+    assert any(i['code'] == 'FAULT_CUTOFF_EXCEEDED'
+               for i in v.get_validation_summary()['issues'])
+
+
 def test_invalid_age_bracket_is_error():
     v = SaoValidator(season=2027)
     v.validate_teams([_team("L100", "L", "UE70")])  # Ü70 gibt es nicht
